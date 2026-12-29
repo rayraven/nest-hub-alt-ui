@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import {
   INGREDIENTS,
   KITCHEN_TIMERS,
@@ -17,6 +18,17 @@ interface KitchenPageProps {
 
 type CalcMode = 'volume' | 'weight' | 'oven';
 
+const VOLUME_UNITS: { id: VolumeUnit; label: string }[] = [
+  { id: 'cups', label: 'cups' },
+  { id: 'tbsp', label: 'tbsp' },
+  { id: 'tsp', label: 'tsp' },
+  { id: 'floz', label: 'fl oz' },
+  { id: 'ml', label: 'ml' },
+  { id: 'liters', label: 'L' },
+];
+
+const WEIGHT_UNITS: WeightUnit[] = ['g', 'oz', 'kg', 'lb'];
+
 export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
   const [mode, setMode] = useState<CalcMode>('volume');
   const [rawAmount, setRawAmount] = useState('1.5');
@@ -24,7 +36,8 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('g');
   const [targetWeight, setTargetWeight] = useState<WeightUnit>('oz');
   const [ingredientId, setIngredientId] = useState('flour');
-  const [ovenUnit, setOvenUnit] = useState<'F' | 'C'>('F');
+  const [ingredientPickerOpen, setIngredientPickerOpen] = useState(false);
+  const [ovenUnit, setOvenUnit] = useState<'F' | 'C'>('C');
   const [scale, setScale] = useState(1);
 
   const ingredient = useMemo(
@@ -67,8 +80,9 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
 
   const handleModeSwitch = (nextMode: CalcMode) => {
     setMode(nextMode);
-    if (nextMode === 'oven' && (parseFloat(rawAmount) || 0) < 50) {
-      setRawAmount('350');
+    if (nextMode === 'oven') {
+      const curr = parseFloat(rawAmount) || 0;
+      if (curr < 50) setRawAmount(ovenUnit === 'C' ? '180' : '350');
     } else if (nextMode === 'volume' && (parseFloat(rawAmount) || 0) > 20) {
       setRawAmount('1.5');
     } else if (nextMode === 'weight' && (parseFloat(rawAmount) || 0) < 5) {
@@ -76,11 +90,31 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
     }
   };
 
+  const stepAmount = (dir: -1 | 1) => {
+    const step =
+      mode === 'volume'
+        ? volumeUnit === 'ml'
+          ? 25
+          : volumeUnit === 'liters'
+            ? 0.25
+            : 0.25
+        : mode === 'weight'
+          ? weightUnit === 'kg' || weightUnit === 'lb'
+            ? 0.25
+            : 25
+          : ovenUnit === 'F'
+            ? 25
+            : 10;
+    const curr = parseFloat(rawAmount) || 0;
+    const next = Math.max(0, Math.round((curr + dir * step) * 100) / 100);
+    setRawAmount(String(next));
+  };
+
   return (
-    <div className="flex h-full w-full items-center justify-center p-4 sm:p-6">
-      <div className="grid h-full w-full max-w-6xl grid-cols-1 gap-4 md:grid-cols-[1.08fr_0.92fr] md:gap-5">
-        {/* Left: Expressive Culinary Converter Card */}
-        <div className="flex flex-col justify-between gap-4 rounded-[32px] bg-[#ece3d2] p-5 text-[#231d14] dark:bg-[#2c251d] dark:text-[#f5eadc] sm:p-6">
+    <div className="flex h-full w-full items-center justify-center p-3.5 sm:p-5">
+      <div className="grid h-full min-h-0 w-full max-w-6xl grid-cols-1 gap-3.5 md:grid-cols-[1.06fr_0.94fr] md:gap-4">
+        {/* LEFT: Touch-Friendly Culinary Converter Card */}
+        <div className="flex min-h-0 flex-col justify-between gap-2.5 rounded-[30px] bg-[#ece3d2] p-4 text-[#231d14] dark:bg-[#2c251d] dark:text-[#f5eadc] sm:p-5">
           {/* Segmented Mode Switch */}
           <div className="flex items-center rounded-full bg-[#e0d5c1] p-1 dark:bg-[#3a3126]">
             {(['volume', 'weight', 'oven'] as CalcMode[]).map((tab) => (
@@ -88,7 +122,7 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
                 key={tab}
                 type="button"
                 onClick={() => handleModeSwitch(tab)}
-                className={`min-h-[44px] flex-1 rounded-full font-display text-sm font-semibold capitalize transition-all ${
+                className={`min-h-[40px] flex-1 rounded-full font-display text-sm font-semibold capitalize transition-all ${
                   mode === tab
                     ? 'bg-[#2c4a42] text-white dark:bg-[#f2b48c] dark:text-[#2e190b]'
                     : 'text-[#554a3a] hover:text-[#1f1a17] dark:text-[#cbbda9]'
@@ -99,110 +133,99 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
             ))}
           </div>
 
-          {/* Inputs */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 rounded-3xl bg-[#f9f6f0] px-3 py-2.5 dark:bg-[#1f1a15]">
-              <button
-                type="button"
-                aria-label="Decrease amount"
-                onClick={() => {
-                  const step = mode === 'volume' ? 0.25 : mode === 'weight' ? 25 : ovenUnit === 'F' ? 25 : 10;
-                  const curr = parseFloat(rawAmount) || 0;
-                  const next = Math.max(0, Math.round((curr - step) * 100) / 100);
-                  setRawAmount(String(next));
-                }}
-                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
-              >
-                −
-              </button>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={rawAmount}
-                onChange={(e) => setRawAmount(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-center font-mono text-3xl font-semibold tabular-nums outline-none"
-                aria-label="Amount to convert"
-              />
-              <button
-                type="button"
-                aria-label="Increase amount"
-                onClick={() => {
-                  const step = mode === 'volume' ? 0.25 : mode === 'weight' ? 25 : ovenUnit === 'F' ? 25 : 10;
-                  const curr = parseFloat(rawAmount) || 0;
-                  const next = Math.round((curr + step) * 100) / 100;
-                  setRawAmount(String(next));
-                }}
-                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
-              >
-                +
-              </button>
-              {mode === 'volume' && (
-                <select
-                  value={volumeUnit}
-                  onChange={(e) => setVolumeUnit(e.target.value as VolumeUnit)}
-                  aria-label="Volume unit"
-                  className="bg-transparent font-display text-xl font-medium outline-none"
-                >
-                  <option value="cups">cups</option>
-                  <option value="tbsp">tbsp</option>
-                  <option value="tsp">tsp</option>
-                  <option value="floz">fl oz</option>
-                  <option value="ml">ml</option>
-                  <option value="liters">L</option>
-                </select>
-              )}
-              {mode === 'weight' && (
-                <select
-                  value={weightUnit}
-                  onChange={(e) => setWeightUnit(e.target.value as WeightUnit)}
-                  aria-label="Source weight unit"
-                  className="bg-transparent font-display text-xl font-medium outline-none"
-                >
-                  <option value="g">g</option>
-                  <option value="kg">kg</option>
-                  <option value="oz">oz</option>
-                  <option value="lb">lb</option>
-                </select>
-              )}
-              {mode === 'oven' && (
-                <button
-                  type="button"
-                  onClick={() => setOvenUnit((u) => (u === 'F' ? 'C' : 'F'))}
-                  className="min-h-[42px] rounded-full bg-[#e6dac6] px-4 font-display text-lg font-semibold dark:bg-[#3a3126]"
-                >
-                  °{ovenUnit}
-                </button>
-              )}
+          {/* Spacious Stepper Amount Row */}
+          <div className="flex items-center gap-2 rounded-[26px] bg-[#f9f6f0] px-2.5 py-2 dark:bg-[#1f1a15]">
+            <button
+              type="button"
+              aria-label="Decrease amount"
+              onClick={() => stepAmount(-1)}
+              className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
+            >
+              −
+            </button>
+            <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1.5">
+              <span className="truncate font-mono text-3xl font-semibold tabular-nums sm:text-4xl">
+                {rawAmount}
+              </span>
+              <span className="font-display text-base font-medium opacity-75">
+                {mode === 'volume' ? (volumeUnit === 'floz' ? 'fl oz' : volumeUnit) : mode === 'weight' ? weightUnit : `°${ovenUnit}`}
+              </span>
             </div>
-
-            {mode === 'volume' && (
-              <select
-                value={ingredientId}
-                onChange={(e) => setIngredientId(e.target.value)}
-                aria-label="Ingredient density"
-                className="h-[52px] w-full rounded-2xl bg-[#f5efe4] px-4 text-base font-medium outline-none dark:bg-[#382f25]"
+            {mode === 'oven' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const val = parseFloat(rawAmount) || 0;
+                  if (ovenUnit === 'F') {
+                    setOvenUnit('C');
+                    setRawAmount(String(Math.round(((val - 32) * 5) / 9 / 5) * 5));
+                  } else {
+                    setOvenUnit('F');
+                    setRawAmount(String(Math.round(((val * 9) / 5 + 32) / 5) * 5));
+                  }
+                }}
+                className="flex h-[42px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] px-3 font-display text-sm font-semibold dark:bg-[#3a3126]"
               >
-                {INGREDIENTS.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} ({item.gramsPerCup} g / cup)
-                  </option>
-                ))}
-              </select>
+                °{ovenUnit === 'F' ? 'C' : 'F'}
+              </button>
             )}
+            <button
+              type="button"
+              aria-label="Increase amount"
+              onClick={() => stepAmount(1)}
+              className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
+            >
+              +
+            </button>
+          </div>
 
-            {mode === 'weight' && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#f5efe4] px-4 py-2 dark:bg-[#382f25]">
-                <span className="text-sm font-medium opacity-75">Convert to</span>
+          {/* Mode-Specific Touch Controls (no native <select> popups!) */}
+          {mode === 'volume' && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-6 gap-1.5">
+                {VOLUME_UNITS.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setVolumeUnit(u.id)}
+                    className={`min-h-[38px] rounded-full font-display text-xs font-semibold transition-colors sm:text-sm ${
+                      volumeUnit === u.id
+                        ? 'bg-[#2c4a42] text-white dark:bg-[#f2b48c] dark:text-[#2e190b]'
+                        : 'bg-[#f5efe4] text-[#4c4234] dark:bg-[#382f25] dark:text-[#ded1bd]'
+                    }`}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setIngredientPickerOpen(true)}
+                className="flex h-[46px] w-full items-center justify-between rounded-2xl bg-[#f5efe4] px-4 text-left text-sm font-semibold transition-colors hover:bg-[#fcf9f3] dark:bg-[#382f25] dark:hover:bg-[#443a2e]"
+              >
+                <span className="truncate">
+                  {ingredient.name}{' '}
+                  <span className="font-normal opacity-70">({ingredient.gramsPerCup} g/cup)</span>
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
+              </button>
+            </div>
+          )}
+
+          {mode === 'weight' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#f5efe4] px-3.5 py-1.5 dark:bg-[#382f25]">
+                <span className="text-xs font-semibold opacity-75">From</span>
                 <div className="flex gap-1">
-                  {(['g', 'oz', 'kg', 'lb'] as WeightUnit[]).map((u) => (
+                  {WEIGHT_UNITS.map((u) => (
                     <button
                       key={u}
                       type="button"
-                      onClick={() => setTargetWeight(u)}
-                      className={`min-h-[38px] rounded-full px-3.5 text-sm font-semibold ${
-                        targetWeight === u
+                      onClick={() => setWeightUnit(u)}
+                      className={`min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
+                        weightUnit === u
                           ? 'bg-[#2c4a42] text-white dark:bg-[#f2b48c] dark:text-[#2e190b]'
-                          : 'opacity-70 hover:opacity-100'
+                          : 'opacity-75 hover:opacity-100'
                       }`}
                     >
                       {u}
@@ -210,16 +233,54 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
                   ))}
                 </div>
               </div>
-            )}
-          </div>
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#f5efe4] px-3.5 py-1.5 dark:bg-[#382f25]">
+                <span className="text-xs font-semibold opacity-75">To</span>
+                <div className="flex gap-1">
+                  {WEIGHT_UNITS.map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => setTargetWeight(u)}
+                      className={`min-h-[36px] min-w-[44px] rounded-full px-3 text-sm font-semibold ${
+                        targetWeight === u
+                          ? 'bg-[#2c4a42] text-white dark:bg-[#f2b48c] dark:text-[#2e190b]'
+                          : 'opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {mode === 'oven' && (
+            <div className="grid grid-cols-4 gap-1.5">
+              {(ovenUnit === 'C' ? [160, 180, 200, 220] : [325, 350, 400, 425]).map((temp) => (
+                <button
+                  key={temp}
+                  type="button"
+                  onClick={() => setRawAmount(String(temp))}
+                  className={`min-h-[44px] rounded-full font-mono text-sm font-semibold tabular-nums transition-colors ${
+                    Number(rawAmount) === temp
+                      ? 'bg-[#2c4a42] text-white dark:bg-[#f2b48c] dark:text-[#2e190b]'
+                      : 'bg-[#f5efe4] text-[#4c4234] dark:bg-[#382f25] dark:text-[#ded1bd]'
+                  }`}
+                >
+                  {temp}°{ovenUnit}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Bold Honey-Amber Result Banner */}
-          <div className="flex flex-col items-center justify-center rounded-full bg-[#e3aa4a] px-6 py-4 text-[#2b1d03] dark:bg-[#b57c2c] dark:text-[#fff7e8]">
-            <span className="font-mono text-4xl font-semibold tabular-nums md:text-5xl">
+          <div className="flex flex-col items-center justify-center rounded-full bg-[#e3aa4a] px-6 py-3.5 text-[#2b1d03] dark:bg-[#b57c2c] dark:text-[#fff7e8]">
+            <span className="font-mono text-4xl font-semibold tabular-nums leading-none md:text-5xl">
               {output.primary}
             </span>
             {output.secondary && (
-              <span className="mt-0.5 text-xs font-medium opacity-80">{output.secondary}</span>
+              <span className="mt-1 text-xs font-semibold opacity-85">{output.secondary}</span>
             )}
           </div>
 
@@ -231,7 +292,7 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
                   key={mult}
                   type="button"
                   onClick={() => setScale(mult)}
-                  className={`min-h-[48px] rounded-full font-display text-base font-semibold transition-all active:scale-95 ${
+                  className={`min-h-[44px] rounded-full font-display text-sm font-semibold transition-all active:scale-95 sm:text-base ${
                     scale === mult
                       ? 'bg-[#bed3c4] text-[#173628] dark:bg-[#324f3e] dark:text-[#d5f0de]'
                       : 'bg-[#f8f4ed] text-[#4c4234] dark:bg-[#3a3126] dark:text-[#e6d8c3]'
@@ -244,56 +305,47 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
           )}
         </div>
 
-        {/* Right: Oven & Safe Meat Temps + Send to Timer */}
-        <div className="grid grid-rows-[1.25fr_auto] gap-4">
-          <div className="flex flex-col justify-between rounded-[32px] bg-[#ebe5d8] p-5 text-[#231d14] dark:bg-[#27221d] dark:text-[#f5eadc] sm:p-6">
-            <h2 className="font-display text-2xl font-semibold">Baking & Oven Temps</h2>
-            <div className="mt-3 space-y-2.5">
-              <div className="relative overflow-hidden rounded-full bg-[#f4d4c6] px-4 py-2.5 text-sm font-semibold text-[#4e2112] dark:bg-[#492a20] dark:text-[#fcd4c2]">
-                <div
-                  className="absolute inset-y-0 left-0 rounded-full bg-[#ec8d63]/75 dark:bg-[#9c4c2e]/70"
-                  style={{ width: '74%' }}
-                />
-                <span className="relative z-10 tabular-nums">350°F = 177°C · Gas 4</span>
-              </div>
-
+        {/* RIGHT: Baking & Oven Temps + Roomy 2×2 Send to Timer */}
+        <div className="grid min-h-0 grid-rows-[1.2fr_0.8fr] gap-3.5 md:gap-4">
+          <div className="flex min-h-0 flex-col justify-between rounded-[30px] bg-[#ebe5d8] p-4 text-[#231d14] dark:bg-[#27221d] dark:text-[#f5eadc] sm:p-5">
+            <h2 className="font-display text-xl font-semibold sm:text-2xl">
+              Baking &amp; Oven Temps
+            </h2>
+            <div className="mt-2.5 flex flex-1 flex-col justify-center gap-2">
               {OVEN_TEMPS.map((item) => (
                 <div
                   key={item.label}
-                  className="relative flex items-center justify-between overflow-hidden rounded-full bg-black/5 px-4 py-2.5 text-sm font-semibold dark:bg-white/10"
+                  className="relative flex min-h-[42px] items-center justify-between gap-2 overflow-hidden rounded-full bg-black/5 px-4 py-2 text-sm font-semibold dark:bg-white/10"
                 >
                   <div
-                    className="absolute inset-y-0 left-0 rounded-full opacity-90"
-                    style={{
-                      width: `${item.pct}%`,
-                      backgroundColor: item.lightBg,
-                    }}
+                    className={`absolute inset-y-0 left-0 rounded-full ${item.barClass}`}
+                    style={{ width: `${item.pct}%` }}
                   />
-                  <span className="relative z-10" style={{ color: item.lightInk }}>
+                  <span className={`relative z-10 truncate ${item.inkClass}`}>
                     {item.label}
                   </span>
-                  <span
-                    className="relative z-10 rounded-full bg-white/55 px-2 py-0.5 font-mono text-xs tabular-nums text-[#231d14] backdrop-blur-xs"
-                  >
-                    {item.f}°F · {item.c}°C
+                  <span className="relative z-10 shrink-0 rounded-full bg-white/75 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#231d14] dark:bg-black/45 dark:text-[#f5eadc]">
+                    {item.c}°C · {item.f}°F
                   </span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-[32px] bg-[#dbe1d8] p-5 text-[#1f291e] dark:bg-[#232c24] dark:text-[#e1eee1]">
-            <h2 className="mb-3 font-display text-xl font-semibold">Send to Timer</h2>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="flex min-h-0 flex-col justify-between rounded-[30px] bg-[#dbe1d8] p-4 text-[#1f291e] dark:bg-[#232c24] dark:text-[#e1eee1] sm:p-5">
+            <h2 className="mb-2 font-display text-lg font-semibold sm:text-xl">
+              Send to Timer
+            </h2>
+            <div className="grid flex-1 grid-cols-2 gap-2.5">
               {KITCHEN_TIMERS.map((kt) => (
                 <button
                   key={kt.label}
                   type="button"
                   onClick={() => onSendToTimer(kt.label, kt.seconds)}
-                  className={`m3-spring flex min-h-[70px] flex-col items-center justify-center rounded-3xl px-2 py-2.5 text-center transition-transform active:scale-95 ${kt.toneLight} ${kt.toneDark}`}
+                  className={`m3-spring flex items-center justify-between rounded-[22px] px-4 py-2.5 transition-transform active:scale-95 ${kt.toneLight} ${kt.toneDark}`}
                 >
-                  <span className="text-xs font-semibold">{kt.label}</span>
-                  <span className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
+                  <span className="truncate font-display text-sm font-semibold">{kt.label}</span>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">
                     {formatTimerCompact(kt.seconds)}
                   </span>
                 </button>
@@ -302,6 +354,54 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
           </div>
         </div>
       </div>
+
+      {/* Touch-Friendly Ingredient Picker Modal */}
+      {ingredientPickerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setIngredientPickerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose ingredient"
+        >
+          <div
+            className="w-full max-w-lg space-y-3 rounded-[30px] bg-[var(--surface-1)] p-5 text-[var(--ink)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-semibold">Choose Ingredient</h3>
+              <button
+                type="button"
+                onClick={() => setIngredientPickerOpen(false)}
+                aria-label="Close ingredient picker"
+                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[var(--surface-2)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto pr-1">
+              {INGREDIENTS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setIngredientId(item.id);
+                    setIngredientPickerOpen(false);
+                  }}
+                  className={`flex min-h-[48px] flex-col items-start justify-center rounded-2xl px-3.5 py-2 text-left transition-colors ${
+                    item.id === ingredientId
+                      ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                      : 'bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]'
+                  }`}
+                >
+                  <span className="truncate font-display text-sm font-semibold">{item.name}</span>
+                  <span className="font-mono text-xs opacity-75">{item.gramsPerCup} g / cup</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

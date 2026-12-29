@@ -39,10 +39,42 @@ export const WEIGHT_TO_G: Record<WeightUnit, number> = {
 };
 
 export const OVEN_TEMPS = [
-  { label: 'Frozen Croissants', f: 350, c: 177, pct: 68, lightBg: '#f6d978', lightInk: '#3d2f06' },
-  { label: 'Crispy Hash Browns', f: 400, c: 205, pct: 84, lightBg: '#f5b899', lightInk: '#4d2010' },
-  { label: 'Frozen Pizza', f: 425, c: 220, pct: 94, lightBg: '#ec9c7b', lightInk: '#4c1e10' },
-  { label: 'Roasted Veggies', f: 425, c: 220, pct: 94, lightBg: '#c9ded2', lightInk: '#173628' },
+  {
+    label: 'Frozen Croissants',
+    f: 350,
+    c: 177,
+    gas: 'Gas 4',
+    pct: 68,
+    barClass: 'bg-[#f6d978] dark:bg-[#6e561c]',
+    inkClass: 'text-[#3d2f06] dark:text-[#fcebb0]',
+  },
+  {
+    label: 'Crispy Hash Browns',
+    f: 400,
+    c: 205,
+    gas: 'Gas 6',
+    pct: 84,
+    barClass: 'bg-[#f5b899] dark:bg-[#6e3824]',
+    inkClass: 'text-[#4d2010] dark:text-[#fdd7c4]',
+  },
+  {
+    label: 'Frozen Pizza',
+    f: 425,
+    c: 220,
+    gas: 'Gas 7',
+    pct: 94,
+    barClass: 'bg-[#ec9c7b] dark:bg-[#763622]',
+    inkClass: 'text-[#4c1e10] dark:text-[#ffd6c7]',
+  },
+  {
+    label: 'Roasted Veggies',
+    f: 425,
+    c: 220,
+    gas: 'Gas 7',
+    pct: 94,
+    barClass: 'bg-[#c9ded2] dark:bg-[#2a4a3b]',
+    inkClass: 'text-[#173628] dark:text-[#ccebd9]',
+  },
 ];
 
 export const KITCHEN_TIMERS = [
