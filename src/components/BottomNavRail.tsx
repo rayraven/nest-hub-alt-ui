@@ -5,13 +5,14 @@ import {
   CloudSun,
   Monitor,
   Moon,
+  Radio,
   SlidersHorizontal,
   StickyNote,
   Sun,
   SunMoon,
   Timer,
 } from 'lucide-react';
-import type { HubTimer, PageId, ThemeMode } from '../types/hub';
+import type { HubTimer, PageId, RadioStatus, ThemeMode } from '../types/hub';
 import { formatTimerCompact } from '../utils/format';
 
 interface NavTab {
@@ -27,6 +28,7 @@ const NAV_TABS: NavTab[] = [
   { id: 'timers', label: 'Timers', icon: Timer },
   { id: 'notes', label: 'Notes', icon: StickyNote },
   { id: 'kitchen', label: 'Kitchen', icon: ChefHat },
+  { id: 'radio', label: 'Radio', icon: Radio },
 ];
 
 interface BottomNavRailProps {
@@ -38,6 +40,8 @@ interface BottomNavRailProps {
   previewFrame: boolean;
   onTogglePreviewFrame: () => void;
   activeTimer: HubTimer | null;
+  radioStationName?: string | null;
+  radioStatus?: RadioStatus;
   weatherMode?: boolean;
   weatherPillBg?: string;
   weatherPillInk?: string;
@@ -52,6 +56,8 @@ export function BottomNavRail({
   previewFrame,
   onTogglePreviewFrame,
   activeTimer,
+  radioStationName,
+  radioStatus,
   weatherMode = false,
   weatherPillBg,
   weatherPillInk,
@@ -77,8 +83,8 @@ export function BottomNavRail({
           : 'border-t border-[var(--outline-subtle)] bg-[var(--nav-bg)] text-[var(--ink)]'
       }`}
     >
-      {/* Left utility slot: active timer jump chip when running on another page */}
-      <div className="flex min-w-[44px] items-center">
+      {/* Left utility slot: active timer or live radio jump chip */}
+      <div className="flex min-w-[44px] items-center gap-1.5">
         {activeTimer && activePage !== 'timers' ? (
           <button
             type="button"
@@ -95,6 +101,20 @@ export function BottomNavRail({
             <span className="font-mono">
               {activeTimer.isComplete ? 'Done' : formatTimerCompact(activeTimer.remainingSeconds)}
             </span>
+          </button>
+        ) : radioStatus === 'playing' && radioStationName && activePage !== 'radio' ? (
+          <button
+            type="button"
+            onClick={() => onSelectPage('radio')}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap shrink-0 transition-transform active:scale-95 ${
+              weatherMode
+                ? 'bg-white/20 text-white'
+                : 'bg-[#fce2b8] text-[#452a05] dark:bg-[#493418] dark:text-[#fce7c0]'
+            }`}
+            title="Jump to live radio"
+          >
+            <Radio className="h-3.5 w-3.5" />
+            <span className="max-w-[88px] truncate hidden sm:inline">{radioStationName}</span>
           </button>
         ) : (
           <span className="hidden text-xs font-medium opacity-50 lg:inline whitespace-nowrap">

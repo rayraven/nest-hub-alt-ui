@@ -1,4 +1,13 @@
-export type PageId = 'clock' | 'weather' | 'calendar' | 'timers' | 'notes' | 'kitchen';
+export type PageId =
+  | 'clock'
+  | 'weather'
+  | 'calendar'
+  | 'timers'
+  | 'notes'
+  | 'kitchen'
+  | 'radio';
+
+export type RadioStatus = 'idle' | 'loading' | 'playing' | 'error';
 
 export type ThemeMode = 'auto' | 'day' | 'night';
 

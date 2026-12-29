@@ -30,8 +30,19 @@ import { CalendarPage } from './components/pages/CalendarPage';
 import { TimersPage } from './components/pages/TimersPage';
 import { NotesPage } from './components/pages/NotesPage';
 import { KitchenPage } from './components/pages/KitchenPage';
+import { RadioPage } from './components/pages/RadioPage';
+import { RADIO_STATIONS, type RadioStation } from './data/radio';
+import type { RadioStatus } from './types/hub';
 
-const PAGE_ORDER: PageId[] = ['clock', 'weather', 'calendar', 'timers', 'notes', 'kitchen'];
+const PAGE_ORDER: PageId[] = [
+  'clock',
+  'weather',
+  'calendar',
+  'timers',
+  'notes',
+  'kitchen',
+  'radio',
+];
 const TIMER_CYCLE: TimerColorKey[] = ['peach', 'mint', 'iris', 'butter', 'sky', 'rose'];
 
 export default function App() {
@@ -53,6 +64,17 @@ export default function App() {
   const [events, setEvents] = useState<CalendarEvent[]>(() => loadEvents());
   const [timers, setTimers] = useState<HubTimer[]>(() => loadTimers());
   const [notes, setNotes] = useState<HouseholdNote[]>(() => loadNotes());
+
+  // Persistent Live Radio state (keeps playing across all pages)
+  const [radioStation, setRadioStation] = useState<RadioStation | null>(RADIO_STATIONS[0]);
+  const [radioStatus, setRadioStatus] = useState<RadioStatus>('idle');
+  const [radioError, setRadioError] = useState<string | null>(null);
+  const [radioVolume, setRadioVolume] = useState(0.85);
+  const radioAudioRef = useRef<HTMLAudioElement | null>(null);
+  const radioAttemptRef = useRef<{ stationId: string; usedBackup: boolean }>({
+    stationId: '',
+    usedBackup: false,
+  });
 
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const colorCursorRef = useRef(0);
@@ -423,6 +445,105 @@ export default function App() {
     );
   };
 
+  // Persistent live radio controls
+  useEffect(() => {
+    const audio = new Audio();
+    audio.preload = 'none';
+    audio.volume = 0.85;
+    radioAudioRef.current = audio;
+
+    const onPlaying = () => {
+      setRadioStatus('playing');
+      setRadioError(null);
+    };
+    const onWaiting = () => {
+      setRadioStatus((prev) => (prev === 'idle' ? 'idle' : 'loading'));
+    };
+    const onError = () => {
+      const attempt = radioAttemptRef.current;
+      const station = RADIO_STATIONS.find((s) => s.id === attempt.stationId);
+      if (station?.backupUrl && !attempt.usedBackup) {
+        attempt.usedBackup = true;
+        audio.src = station.backupUrl;
+        void audio.play().catch(() => {
+          setRadioStatus('error');
+          setRadioError(
+            station.httpOnly && window.location.protocol === 'https:'
+              ? 'This stream is HTTP-only — play it on your Pi 4 Nest Hub.'
+              : 'Could not connect right now. Tap play to retry.'
+          );
+        });
+        return;
+      }
+      setRadioStatus('error');
+      setRadioError(
+        station?.httpOnly && window.location.protocol === 'https:'
+          ? 'This stream is HTTP-only — play it on your Pi 4 Nest Hub.'
+          : 'Could not connect right now. Tap play to retry.'
+      );
+    };
+
+    audio.addEventListener('playing', onPlaying);
+    audio.addEventListener('waiting', onWaiting);
+    audio.addEventListener('error', onError);
+    return () => {
+      audio.removeEventListener('playing', onPlaying);
+      audio.removeEventListener('waiting', onWaiting);
+      audio.removeEventListener('error', onError);
+      audio.pause();
+      audio.src = '';
+    };
+  }, []);
+
+  const stopRadio = () => {
+    const audio = radioAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.src = '';
+    }
+    setRadioStatus('idle');
+    setRadioError(null);
+  };
+
+  const playRadioStation = (station: RadioStation) => {
+    const audio = radioAudioRef.current;
+    if (!audio) return;
+    setRadioStation(station);
+    setRadioError(null);
+    setRadioStatus('loading');
+    radioAttemptRef.current = { stationId: station.id, usedBackup: false };
+    audio.volume = radioVolume;
+    audio.src = station.url;
+    void audio.play().catch(() => {
+      if (station.httpOnly && window.location.protocol === 'https:') {
+        setRadioStatus('error');
+        setRadioError('This stream is HTTP-only — play it on your Pi 4 Nest Hub.');
+      }
+    });
+  };
+
+  const handleSelectStation = (station: RadioStation) => {
+    if (radioStation?.id === station.id && (radioStatus === 'playing' || radioStatus === 'loading')) {
+      stopRadio();
+      return;
+    }
+    playRadioStation(station);
+  };
+
+  const handleToggleRadioPlay = () => {
+    if (radioStatus === 'playing' || radioStatus === 'loading') {
+      stopRadio();
+    } else {
+      playRadioStation(radioStation || RADIO_STATIONS[0]);
+    }
+  };
+
+  const handleRadioVolume = (next: number) => {
+    const clamped = Math.max(0, Math.min(1, next));
+    setRadioVolume(clamped);
+    if (radioAudioRef.current) radioAudioRef.current.volume = clamped;
+  };
+
   const nextEvent = useMemo(() => {
     const nowMs = now.getTime();
     return events.find((ev) => ev.endMs > nowMs) || null;
@@ -533,6 +654,18 @@ export default function App() {
             onSendToTimer={(label, seconds) => startTimer(label, seconds)}
           />
         </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <RadioPage
+            currentStation={radioStation}
+            status={radioStatus}
+            errorMsg={radioError}
+            volume={radioVolume}
+            onSelectStation={handleSelectStation}
+            onTogglePlay={handleToggleRadioPlay}
+            onChangeVolume={handleRadioVolume}
+          />
+        </section>
       </main>
 
       {/* Unified Kitchen Helper-Style Bottom Pill Navigation Rail */}
@@ -545,6 +678,8 @@ export default function App() {
         previewFrame={prefs.previewFrame}
         onTogglePreviewFrame={() => updatePrefs({ previewFrame: !prefs.previewFrame })}
         activeTimer={activeTimer}
+        radioStationName={radioStation?.shortName || null}
+        radioStatus={radioStatus}
         weatherMode={activePage === 'weather'}
         weatherPillBg={weatherTheme.pillBg}
         weatherPillInk={weatherTheme.pillInk}

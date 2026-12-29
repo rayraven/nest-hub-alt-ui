@@ -145,9 +145,25 @@ body,
   animation: colonPulse 2s ease-in-out infinite;
 }
 
+@keyframes eqBounce {
+  0%,
+  100% {
+    height: 30%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+
+.eq-bar {
+  height: 45%;
+  animation: eqBounce 0.78s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .weather-anim,
-  .colon-pulse {
+  .colon-pulse,
+  .eq-bar {
     animation: none !important;
   }
 }
