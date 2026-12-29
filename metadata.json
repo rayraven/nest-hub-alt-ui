@@ -1,0 +1,6 @@
+{
+  "name": "HearthHub",
+  "description": "Swipeable Material 3 Expressive smart display dashboard for Google Nest Hub with live weather, Google Calendar, quick timers, household notes, and kitchen helper.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

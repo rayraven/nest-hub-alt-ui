@@ -1,0 +1,550 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchWeather, getAtmosphereStyles } from './services/weather';
+import { isSoundUnlocked, playTimerChime, unlockSound } from './services/sound';
+import {
+  loadEvents,
+  loadNotes,
+  loadPreferences,
+  loadTimers,
+  saveEvents,
+  saveNotes,
+  savePreferences,
+  saveTimers,
+} from './utils/storage';
+import type {
+  CalendarEvent,
+  HouseholdNote,
+  HubPreferences,
+  HubTimer,
+  NoteColor,
+  PageId,
+  ThemeMode,
+  TimerColorKey,
+  WeatherData,
+} from './types/hub';
+import { BottomNavRail } from './components/BottomNavRail';
+import { CastGuideModal } from './components/CastGuideModal';
+import { ClockHomePage } from './components/pages/ClockHomePage';
+import { WeatherPage } from './components/pages/WeatherPage';
+import { CalendarPage } from './components/pages/CalendarPage';
+import { TimersPage } from './components/pages/TimersPage';
+import { NotesPage } from './components/pages/NotesPage';
+import { KitchenPage } from './components/pages/KitchenPage';
+
+const PAGE_ORDER: PageId[] = ['clock', 'weather', 'calendar', 'timers', 'notes', 'kitchen'];
+const TIMER_CYCLE: TimerColorKey[] = ['peach', 'mint', 'iris', 'butter', 'sky', 'rose'];
+
+export default function App() {
+  // Preferences & UI shell
+  const [prefs, setPrefs] = useState<HubPreferences>(() => loadPreferences());
+  const [activePage, setActivePage] = useState<PageId>('clock');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [soundReady, setSoundReady] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  // Weather state (Open-Meteo, zero API key / zero sign-in)
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+
+  // Local Calendar, Timers & Household Notes (localStorage backed)
+  const [events, setEvents] = useState<CalendarEvent[]>(() => loadEvents());
+  const [timers, setTimers] = useState<HubTimer[]>(() => loadTimers());
+  const [notes, setNotes] = useState<HouseholdNote[]>(() => loadNotes());
+
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const colorCursorRef = useRef(0);
+  const toastTimeoutRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const updatePrefs = useCallback((patch: Partial<HubPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      savePreferences(next);
+      return next;
+    });
+  }, []);
+
+  // Live clock tick (1s)
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Screen Wake Lock API (keeps Nest Hub/tablet screen awake where supported)
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    const acquire = async () => {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      try {
+        lock = await navigator.wakeLock.request('screen');
+        setWakeLockActive(true);
+        lock.addEventListener('release', () => setWakeLockActive(false));
+      } catch {
+        setWakeLockActive(false);
+      }
+    };
+    void acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      void lock?.release();
+    };
+  }, []);
+
+  // Compute effective dark mode (Auto uses live sunrise/sunset from weather!)
+  const isDarkEffective = useMemo(() => {
+    if (prefs.themeMode === 'night') return true;
+    if (prefs.themeMode === 'day') return false;
+    const nowMs = now.getTime();
+    if (weather && Number.isFinite(weather.sunriseMs) && Number.isFinite(weather.sunsetMs)) {
+      return nowMs < weather.sunriseMs || nowMs >= weather.sunsetMs;
+    }
+    const h = now.getHours();
+    return h < 7 || h >= 19;
+  }, [prefs.themeMode, weather, now]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkEffective);
+  }, [isDarkEffective]);
+
+  // Persist local data
+  useEffect(() => {
+    saveEvents(events);
+  }, [events]);
+
+  useEffect(() => {
+    saveNotes(notes);
+  }, [notes]);
+
+  useEffect(() => {
+    saveTimers(timers);
+  }, [timers]);
+
+  // Precision timer countdown loop (uses endTimestamp to stay accurate even on throttled tabs)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const currentMs = Date.now();
+      let completedLabel: string | null = null;
+
+      setTimers((prev) => {
+        let changed = false;
+        const next = prev.map((t) => {
+          if (!t.isRunning || !t.endTimestamp) return t;
+          const remaining = Math.max(0, Math.ceil((t.endTimestamp - currentMs) / 1000));
+          if (remaining === t.remainingSeconds && remaining > 0) return t;
+          changed = true;
+          if (remaining === 0) {
+            completedLabel = t.label;
+            return {
+              ...t,
+              remainingSeconds: 0,
+              isRunning: false,
+              isComplete: true,
+              endTimestamp: null,
+            };
+          }
+          return { ...t, remainingSeconds: remaining };
+        });
+        return changed ? next : prev;
+      });
+
+      if (completedLabel) {
+        playTimerChime();
+        showToast(`${completedLabel} timer finished`);
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [showToast]);
+
+  // Weather fetcher (runs immediately with zero sign-in)
+  const loadWeather = useCallback(async () => {
+    setWeatherLoading(true);
+    setWeatherError(null);
+    try {
+      const data = await fetchWeather(
+        prefs.latitude,
+        prefs.longitude,
+        prefs.tempUnit,
+        prefs.locationName
+      );
+      setWeather(data);
+    } catch (err) {
+      setWeatherError(err instanceof Error ? err.message : 'Could not load live weather.');
+    } finally {
+      setWeatherLoading(false);
+    }
+  }, [prefs.latitude, prefs.longitude, prefs.tempUnit, prefs.locationName]);
+
+  useEffect(() => {
+    void loadWeather();
+    const interval = window.setInterval(() => void loadWeather(), 20 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [loadWeather]);
+
+  // Navigation helpers
+  const scrollToPage = useCallback((page: PageId) => {
+    setActivePage(page);
+    const el = carouselRef.current;
+    if (!el) return;
+    const idx = PAGE_ORDER.indexOf(page);
+    if (idx < 0) return;
+    el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+  }, []);
+
+  const handleCarouselScroll = () => {
+    const el = carouselRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    const clamped = Math.max(0, Math.min(PAGE_ORDER.length - 1, idx));
+    if (PAGE_ORDER[clamped] !== activePage) {
+      setActivePage(PAGE_ORDER[clamped]);
+    }
+  };
+
+  // Keyboard arrow navigation
+  useEffect(() => {
+    if (settingsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const idx = PAGE_ORDER.indexOf(activePage);
+      if (e.key === 'ArrowRight' && idx < PAGE_ORDER.length - 1) {
+        scrollToPage(PAGE_ORDER[idx + 1]);
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        scrollToPage(PAGE_ORDER[idx - 1]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activePage, settingsOpen, scrollToPage]);
+
+  // Sound unlock helper
+  const handleUnlockSound = async () => {
+    const ok = await unlockSound();
+    setSoundReady(ok || isSoundUnlocked());
+    if (ok) showToast('Timer chime sound enabled');
+  };
+
+  // Calendar event actions
+  const saveEvent = (saved: CalendarEvent) => {
+    setEvents((prev) => {
+      const exists = prev.some((e) => e.id === saved.id);
+      const next = exists ? prev.map((e) => (e.id === saved.id ? saved : e)) : [...prev, saved];
+      return next.sort((a, b) => a.startMs - b.startMs);
+    });
+    showToast('Event saved');
+  };
+
+  const deleteEvent = (id: string) => {
+    setEvents((prev) => prev.filter((e) => e.id !== id));
+    showToast('Event deleted');
+  };
+
+  const importEvents = (incoming: CalendarEvent[]) => {
+    setEvents((prev) => {
+      const map = new Map(prev.map((e) => [e.id, e]));
+      for (const ev of incoming) {
+        map.set(ev.id, ev);
+      }
+      return Array.from(map.values()).sort((a, b) => a.startMs - b.startMs);
+    });
+  };
+
+  // Timer actions
+  const startTimer = useCallback(
+    (label: string, seconds: number, color?: TimerColorKey) => {
+      void unlockSound().then((ok) => {
+        if (ok) setSoundReady(true);
+      });
+      const assignedColor =
+        color || TIMER_CYCLE[colorCursorRef.current++ % TIMER_CYCLE.length];
+      const endTimestamp = Date.now() + seconds * 1000;
+      const newTimer: HubTimer = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label,
+        totalSeconds: seconds,
+        remainingSeconds: seconds,
+        endTimestamp,
+        isRunning: true,
+        isComplete: false,
+        color: assignedColor,
+      };
+      setTimers((prev) => [newTimer, ...prev].slice(0, 6));
+      showToast(`Started ${label}`);
+    },
+    [showToast]
+  );
+
+  const togglePauseTimer = (id: string) => {
+    setTimers((prev) =>
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        if (t.isComplete) {
+          return {
+            ...t,
+            remainingSeconds: t.totalSeconds,
+            endTimestamp: Date.now() + t.totalSeconds * 1000,
+            isRunning: true,
+            isComplete: false,
+          };
+        }
+        if (t.isRunning) {
+          return { ...t, isRunning: false, endTimestamp: null };
+        }
+        return {
+          ...t,
+          isRunning: true,
+          endTimestamp: Date.now() + t.remainingSeconds * 1000,
+        };
+      })
+    );
+  };
+
+  const addMinuteTimer = (id: string) => {
+    setTimers((prev) =>
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        const nextRem = t.remainingSeconds + 60;
+        return {
+          ...t,
+          totalSeconds: Math.max(t.totalSeconds, nextRem),
+          remainingSeconds: nextRem,
+          isComplete: false,
+          endTimestamp: t.isRunning ? Date.now() + nextRem * 1000 : null,
+        };
+      })
+    );
+  };
+
+  const resetTimer = (id: string) => {
+    setTimers((prev) =>
+      prev.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              remainingSeconds: t.totalSeconds,
+              isRunning: false,
+              isComplete: false,
+              endTimestamp: null,
+            }
+          : t
+      )
+    );
+  };
+
+  const removeTimer = (id: string) => {
+    setTimers((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // Notes actions
+  const addNote = (payload: {
+    text: string;
+    authorName: string;
+    color: NoteColor;
+    pinned: boolean;
+  }) => {
+    const ts = Date.now();
+    const note: HouseholdNote = {
+      id: `${ts}-${Math.random().toString(36).slice(2, 6)}`,
+      ...payload,
+      completed: false,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    setNotes((prev) => [note, ...prev]);
+    showToast('Note posted');
+  };
+
+  const toggleNotePin = (id: string) => {
+    setNotes((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n))
+    );
+  };
+
+  const toggleNoteComplete = (id: string) => {
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === id ? { ...n, completed: !n.completed, updatedAt: Date.now() } : n
+      )
+    );
+  };
+
+  const deleteNote = (id: string) => {
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    showToast('Note deleted');
+  };
+
+  const cycleTheme = () => {
+    const order: ThemeMode[] = ['auto', 'day', 'night'];
+    const next = order[(order.indexOf(prefs.themeMode) + 1) % order.length];
+    updatePrefs({ themeMode: next });
+    showToast(
+      next === 'auto'
+        ? 'Theme: Auto (sunrise/sunset)'
+        : next === 'day'
+          ? 'Theme: Light Day'
+          : 'Theme: Warm Night'
+    );
+  };
+
+  const nextEvent = useMemo(() => {
+    const nowMs = now.getTime();
+    return events.find((ev) => ev.endMs > nowMs) || null;
+  }, [events, now]);
+
+  const activeTimer = useMemo(() => {
+    return (
+      timers.find((t) => t.isComplete) ||
+      timers.find((t) => t.isRunning) ||
+      timers[0] ||
+      null
+    );
+  }, [timers]);
+
+  const weatherTheme = getAtmosphereStyles(weather?.atmosphere || 'partly-cloudy');
+
+  const shellContent = (
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--canvas)] text-[var(--ink)] transition-colors duration-300">
+      {/* Horizontal Touch Swipe Carousel */}
+      <main
+        ref={carouselRef}
+        onScroll={handleCarouselScroll}
+        className="no-scrollbar flex min-h-0 w-full flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth"
+      >
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <ClockHomePage
+            now={now}
+            clockFormat={prefs.clockFormat}
+            weather={weather}
+            weatherLoading={weatherLoading}
+            nextEvent={nextEvent}
+            calendarLoading={false}
+            activeTimer={activeTimer}
+            onStartQuickTimer={(label, seconds) => startTimer(label, seconds)}
+            onNavigate={scrollToPage}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <WeatherPage
+            weather={weather}
+            loading={weatherLoading}
+            error={weatherError}
+            unit={prefs.tempUnit}
+            onRefresh={() => void loadWeather()}
+            onSelectLocation={(loc) =>
+              updatePrefs({
+                locationName: loc.name,
+                latitude: loc.latitude,
+                longitude: loc.longitude,
+              })
+            }
+            onToggleUnit={() => updatePrefs({ tempUnit: prefs.tempUnit === 'F' ? 'C' : 'F' })}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <CalendarPage
+            events={events}
+            onSaveEvent={saveEvent}
+            onDeleteEvent={deleteEvent}
+            onImportEvents={importEvents}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <TimersPage
+            timers={timers}
+            soundReady={soundReady}
+            onUnlockSound={() => void handleUnlockSound()}
+            onStartTimer={startTimer}
+            onTogglePause={togglePauseTimer}
+            onAddMinute={addMinuteTimer}
+            onReset={resetTimer}
+            onRemove={removeTimer}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <NotesPage
+            notes={notes}
+            defaultAuthor="Home"
+            onAddNote={addNote}
+            onTogglePin={toggleNotePin}
+            onToggleComplete={toggleNoteComplete}
+            onDeleteNote={deleteNote}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <KitchenPage
+            onSendToTimer={(label, seconds) => startTimer(label, seconds)}
+          />
+        </section>
+      </main>
+
+      {/* Unified Kitchen Helper-Style Bottom Pill Navigation Rail */}
+      <BottomNavRail
+        activePage={activePage}
+        onSelectPage={scrollToPage}
+        themeMode={prefs.themeMode}
+        onCycleTheme={cycleTheme}
+        onOpenSettings={() => setSettingsOpen(true)}
+        previewFrame={prefs.previewFrame}
+        onTogglePreviewFrame={() => updatePrefs({ previewFrame: !prefs.previewFrame })}
+        activeTimer={activeTimer}
+        weatherMode={activePage === 'weather'}
+        weatherPillBg={weatherTheme.pillBg}
+        weatherPillInk={weatherTheme.pillInk}
+      />
+
+      {/* Ephemeral Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#1f1a17]/90 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-md dark:bg-[#f5eae0]/95 dark:text-[#1f1a17]"
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* Settings & Raspberry Pi 4 Cast Guide Modal */}
+      <CastGuideModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        prefs={prefs}
+        onUpdatePrefs={updatePrefs}
+        wakeLockActive={wakeLockActive}
+        soundReady={soundReady}
+        onUnlockSound={() => void handleUnlockSound()}
+      />
+    </div>
+  );
+
+  // Desktop optional exact 1024×600 Google Nest Hub 7" preview frame
+  if (prefs.previewFrame) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#141210] p-6">
+        <p className="text-xs font-medium text-white/60">
+          Google Nest Hub 7&quot; Preview · 1024 × 600
+        </p>
+        <div className="h-[600px] w-[1024px] max-w-full overflow-hidden rounded-[28px] shadow-2xl ring-8 ring-[#2a2623]">
+          {shellContent}
+        </div>
+      </div>
+    );
+  }
+
+  return shellContent;
+}
