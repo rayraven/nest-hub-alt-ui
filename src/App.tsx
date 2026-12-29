@@ -57,6 +57,7 @@ export default function App() {
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const colorCursorRef = useRef(0);
   const toastTimeoutRef = useRef<number | null>(null);
+  const chimedIdsRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -131,11 +132,25 @@ export default function App() {
     saveTimers(timers);
   }, [timers]);
 
+  // Unlock audio automatically on the first user interaction anywhere on the Hub
+  useEffect(() => {
+    const unlockOnce = () => {
+      void unlockSound().then((ok) => {
+        if (ok || isSoundUnlocked()) setSoundReady(true);
+      });
+    };
+    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    window.addEventListener('keydown', unlockOnce, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+    };
+  }, []);
+
   // Precision timer countdown loop (uses endTimestamp to stay accurate even on throttled tabs)
   useEffect(() => {
     const id = window.setInterval(() => {
       const currentMs = Date.now();
-      let completedLabel: string | null = null;
 
       setTimers((prev) => {
         let changed = false;
@@ -145,7 +160,6 @@ export default function App() {
           if (remaining === t.remainingSeconds && remaining > 0) return t;
           changed = true;
           if (remaining === 0) {
-            completedLabel = t.label;
             return {
               ...t,
               remainingSeconds: 0,
@@ -158,14 +172,34 @@ export default function App() {
         });
         return changed ? next : prev;
       });
-
-      if (completedLabel) {
-        playTimerChime();
-        showToast(`${completedLabel} timer finished`);
-      }
     }, 500);
     return () => window.clearInterval(id);
-  }, [showToast]);
+  }, []);
+
+  // Trigger chime & toast reliably whenever any timer transitions to complete (outside state updater)
+  const didInitChimesRef = useRef(false);
+  useEffect(() => {
+    if (!didInitChimesRef.current) {
+      didInitChimesRef.current = true;
+      for (const timer of timers) {
+        if (timer.isComplete) chimedIdsRef.current.add(timer.id);
+      }
+      return;
+    }
+    for (const timer of timers) {
+      if (timer.isComplete && !chimedIdsRef.current.has(timer.id)) {
+        chimedIdsRef.current.add(timer.id);
+        playTimerChime();
+        showToast(`${timer.label} timer finished`);
+      } else if (!timer.isComplete && chimedIdsRef.current.has(timer.id)) {
+        chimedIdsRef.current.delete(timer.id);
+      }
+    }
+    const activeIds = new Set(timers.map((t) => t.id));
+    for (const id of chimedIdsRef.current) {
+      if (!activeIds.has(id)) chimedIdsRef.current.delete(id);
+    }
+  }, [timers, showToast]);
 
   // Weather fetcher (runs immediately with zero sign-in)
   const loadWeather = useCallback(async () => {
@@ -229,11 +263,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activePage, settingsOpen, scrollToPage]);
 
-  // Sound unlock helper
+  // Sound unlock helper (plays a quick audible chime so you can verify Hub volume)
   const handleUnlockSound = async () => {
     const ok = await unlockSound();
     setSoundReady(ok || isSoundUnlocked());
-    if (ok) showToast('Timer chime sound enabled');
+    playTimerChime();
+    showToast('Timer chime sound enabled');
   };
 
   // Calendar event actions

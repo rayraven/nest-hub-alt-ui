@@ -204,17 +204,19 @@ export function ClockHomePage({
               )}
             </button>
 
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-display text-sm font-medium text-[#4a6078] dark:text-[#a2b6cc] sm:text-base">
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-display text-base font-medium text-[#4a6078] dark:text-[#a2b6cc] sm:text-lg">
               <span>{dateString}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-[#1a3450] dark:text-[#d5e6f7]">{daylightLine}</span>
+              <span className="font-semibold text-[#1a3450] dark:text-[#d5e6f7]">
+                {daylightLine}
+              </span>
             </div>
 
             {/* Sunrise-to-Sunset Curved Arc with Glowing Sun Dot */}
-            <div className="mt-2.5 w-full max-w-[296px]">
+            <div className="mt-2.5 w-full max-w-[336px]">
               <svg
                 viewBox="0 0 280 50"
-                className="h-[44px] w-full overflow-visible"
+                className="h-[50px] w-full overflow-visible"
                 aria-hidden="true"
               >
                 <defs>
@@ -227,10 +229,10 @@ export function ClockHomePage({
                 <path
                   d="M 18 40 Q 140 2 262 40"
                   fill="none"
-                  strokeWidth="4"
+                  strokeWidth="4.5"
                   strokeLinecap="round"
                   strokeDasharray="4 6"
-                  className="stroke-[#2f5e85]/20 dark:stroke-[#8ec2eb]/22"
+                  className="stroke-[#2f5e85]/22 dark:stroke-[#8ec2eb]/24"
                 />
                 {/* Elapsed daylight arc */}
                 {!isBeforeSunrise && (
@@ -238,30 +240,30 @@ export function ClockHomePage({
                     d="M 18 40 Q 140 2 262 40"
                     fill="none"
                     stroke="var(--warm-accent)"
-                    strokeWidth="4.5"
+                    strokeWidth="5"
                     strokeLinecap="round"
                     pathLength="100"
                     strokeDasharray={`${solarPct} 100`}
-                    opacity={isAfterSunset ? 0.4 : 0.95}
+                    opacity={isAfterSunset ? 0.45 : 0.95}
                   />
                 )}
                 {/* Horizon base line */}
                 <line
-                  x1="12"
+                  x1="10"
                   y1="42"
-                  x2="268"
+                  x2="270"
                   y2="42"
                   strokeWidth="1.5"
-                  className="stroke-[#2f5e85]/16 dark:stroke-white/14"
+                  className="stroke-[#2f5e85]/18 dark:stroke-white/16"
                 />
                 {/* Glowing sun dot during daylight */}
                 {!isNightNow && (
                   <>
-                    <circle cx={sunX} cy={sunY} r="14" fill="url(#sunGlow)" />
+                    <circle cx={sunX} cy={sunY} r="15" fill="url(#sunGlow)" />
                     <circle
                       cx={sunX}
                       cy={sunY}
-                      r="6"
+                      r="6.5"
                       fill="#f8cb7e"
                       strokeWidth="2.5"
                       className="stroke-[#e8eef3] dark:stroke-[#1f2836]"
@@ -269,14 +271,14 @@ export function ClockHomePage({
                   </>
                 )}
               </svg>
-              <div className="mt-0.5 flex items-center justify-between px-1 font-mono text-[11px] font-medium tabular-nums text-[#4a6078] dark:text-[#a2b6cc]">
-                <span className="inline-flex items-center gap-1">
-                  <Sunrise className="h-3.5 w-3.5 text-[var(--warm-accent)]" />
+              <div className="mt-1 flex items-center justify-between px-0.5 font-mono text-sm font-semibold tabular-nums text-[#334d68] dark:text-[#c6d8ec] sm:text-base">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sunrise className="h-5 w-5 shrink-0 text-[var(--warm-accent)]" />
                   {sunriseLabel}
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex items-center gap-1.5">
                   {sunsetLabel}
-                  <Sunset className="h-3.5 w-3.5 text-[var(--warm-accent)]" />
+                  <Sunset className="h-5 w-5 shrink-0 text-[var(--warm-accent)]" />
                 </span>
               </div>
             </div>
