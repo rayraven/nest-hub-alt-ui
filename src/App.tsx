@@ -251,16 +251,6 @@ export default function App() {
     showToast('Event deleted');
   };
 
-  const importEvents = (incoming: CalendarEvent[]) => {
-    setEvents((prev) => {
-      const map = new Map(prev.map((e) => [e.id, e]));
-      for (const ev of incoming) {
-        map.set(ev.id, ev);
-      }
-      return Array.from(map.values()).sort((a, b) => a.startMs - b.startMs);
-    });
-  };
-
   // Timer actions
   const startTimer = useCallback(
     (label: string, seconds: number, color?: TimerColorKey) => {
@@ -412,6 +402,17 @@ export default function App() {
     );
   }, [timers]);
 
+  const pinnedNote = useMemo(() => {
+    const activeNotes = notes.filter((n) => !n.completed);
+    return (
+      activeNotes.find((n) => n.pinned) ||
+      activeNotes[0] ||
+      notes.find((n) => n.pinned) ||
+      notes[0] ||
+      null
+    );
+  }, [notes]);
+
   const weatherTheme = getAtmosphereStyles(weather?.atmosphere || 'partly-cloudy');
 
   const shellContent = (
@@ -426,12 +427,18 @@ export default function App() {
           <ClockHomePage
             now={now}
             clockFormat={prefs.clockFormat}
+            onToggleClockFormat={() => {
+              const next = prefs.clockFormat === '12h' ? '24h' : '12h';
+              updatePrefs({ clockFormat: next });
+              showToast(`Clock: ${next === '12h' ? '12-hour' : '24-hour'}`);
+            }}
             weather={weather}
             weatherLoading={weatherLoading}
             nextEvent={nextEvent}
-            calendarLoading={false}
-            activeTimer={activeTimer}
-            onStartQuickTimer={(label, seconds) => startTimer(label, seconds)}
+            pinnedNote={pinnedNote}
+            timers={timers}
+            onTogglePauseTimer={togglePauseTimer}
+            onStartQuickTimer={(label, seconds, color) => startTimer(label, seconds, color)}
             onNavigate={scrollToPage}
           />
         </section>
@@ -459,7 +466,6 @@ export default function App() {
             events={events}
             onSaveEvent={saveEvent}
             onDeleteEvent={deleteEvent}
-            onImportEvents={importEvents}
           />
         </section>
 

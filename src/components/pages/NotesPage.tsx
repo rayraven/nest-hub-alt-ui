@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Pin, Plus, StickyNote, Trash2, X } from 'lucide-react';
 import type { HouseholdNote, NoteColor } from '../../types/hub';
+import { SimpleKeyboard } from '../SimpleKeyboard';
 import { formatRelativePast } from '../../utils/format';
 
 interface NotesPageProps {
@@ -49,6 +50,7 @@ export function NotesPage({
   const [color, setColor] = useState<NoteColor>('butter');
   const [pinned, setPinned] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<HouseholdNote | null>(null);
+  const [activeField, setActiveField] = useState<'text' | 'author' | null>(null);
 
   const sortedNotes = useMemo(() => {
     return [...notes].sort((a, b) => {
@@ -204,22 +206,25 @@ export function NotesPage({
 
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              readOnly
+              onClick={() => setActiveField('text')}
+              onFocus={() => setActiveField('text')}
               maxLength={400}
               rows={3}
-              autoFocus
-              placeholder="Pick up sourdough and oat milk before 6 PM…"
-              className="w-full resize-none rounded-2xl bg-[var(--surface-2)] p-4 text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              placeholder="Tap to type a note for the house…"
+              className="w-full cursor-pointer resize-none rounded-2xl bg-[var(--surface-2)] p-4 text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <div className="grid grid-cols-2 gap-3">
               <input
                 type="text"
+                readOnly
                 value={authorName}
-                onChange={(e) => setAuthorName(e.target.value)}
+                onClick={() => setActiveField('author')}
+                onFocus={() => setActiveField('author')}
                 maxLength={40}
                 placeholder="From (name)"
-                className="h-[44px] rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="h-[44px] cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
               />
               <button
                 type="button"
@@ -296,6 +301,19 @@ export function NotesPage({
           </div>
         </div>
       )}
+
+      <SimpleKeyboard
+        isOpen={activeField !== null}
+        label={activeField === 'author' ? 'From' : 'Note'}
+        value={activeField === 'author' ? authorName : text}
+        placeholder={activeField === 'author' ? 'Your name' : 'Pick up oat milk and bread'}
+        maxLength={activeField === 'author' ? 30 : 200}
+        onChange={(nextVal) => {
+          if (activeField === 'author') setAuthorName(nextVal);
+          else setText(nextVal);
+        }}
+        onDone={() => setActiveField(null)}
+      />
     </div>
   );
 }

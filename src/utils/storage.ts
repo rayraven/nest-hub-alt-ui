@@ -6,10 +6,10 @@ const TIMERS_KEY = 'hearthhub_timers_v1';
 const EVENTS_KEY = 'hearthhub_events_v1';
 
 export const DEFAULT_PREFERENCES: HubPreferences = {
-  locationName: 'San Francisco',
-  latitude: 37.7749,
-  longitude: -122.4194,
-  tempUnit: 'F',
+  locationName: 'Reading',
+  latitude: 51.4543,
+  longitude: -0.9781,
+  tempUnit: 'C',
   themeMode: 'auto',
   clockFormat: '12h',
   previewFrame: false,

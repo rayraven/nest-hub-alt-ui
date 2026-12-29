@@ -101,15 +101,41 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
 
           {/* Inputs */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2.5 rounded-3xl bg-[#f9f6f0] px-5 py-3 dark:bg-[#1f1a15]">
+            <div className="flex items-center gap-2 rounded-3xl bg-[#f9f6f0] px-3 py-2.5 dark:bg-[#1f1a15]">
+              <button
+                type="button"
+                aria-label="Decrease amount"
+                onClick={() => {
+                  const step = mode === 'volume' ? 0.25 : mode === 'weight' ? 25 : ovenUnit === 'F' ? 25 : 10;
+                  const curr = parseFloat(rawAmount) || 0;
+                  const next = Math.max(0, Math.round((curr - step) * 100) / 100);
+                  setRawAmount(String(next));
+                }}
+                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
+              >
+                −
+              </button>
               <input
                 type="number"
                 inputMode="decimal"
                 value={rawAmount}
                 onChange={(e) => setRawAmount(e.target.value)}
-                className="w-full bg-transparent font-mono text-3xl font-semibold tabular-nums outline-none"
+                className="min-w-0 flex-1 bg-transparent text-center font-mono text-3xl font-semibold tabular-nums outline-none"
                 aria-label="Amount to convert"
               />
+              <button
+                type="button"
+                aria-label="Increase amount"
+                onClick={() => {
+                  const step = mode === 'volume' ? 0.25 : mode === 'weight' ? 25 : ovenUnit === 'F' ? 25 : 10;
+                  const curr = parseFloat(rawAmount) || 0;
+                  const next = Math.round((curr + step) * 100) / 100;
+                  setRawAmount(String(next));
+                }}
+                className="flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full bg-[#e6dac6] font-display text-2xl font-semibold text-[#231d14] transition-transform active:scale-92 dark:bg-[#3a3126] dark:text-[#f5eadc]"
+              >
+                +
+              </button>
               {mode === 'volume' && (
                 <select
                   value={volumeUnit}

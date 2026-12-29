@@ -12,17 +12,29 @@ echo "App directory : $APP_DIR"
 echo "HTTP port     : $PORT"
 echo
 
-# 1. Check Node.js
-if ! command -v npm >/dev/null 2>&1; then
-  echo "Error: Node.js/npm not found. Install Node.js 20+ first, then re-run this script."
-  echo "Example: curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs"
-  exit 1
+# 1. Ensure Node.js 20+ is installed (auto-installs Node.js 22 LTS if missing/old)
+NEED_NODE=0
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  NEED_NODE=1
+else
+  NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)"
+  if [ "$NODE_MAJOR" -lt 20 ]; then
+    NEED_NODE=1
+  fi
 fi
 
-# 2. Build static site
+if [ "$NEED_NODE" -eq 1 ]; then
+  echo "[0/5] Installing Node.js 22 LTS..."
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq curl ca-certificates
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo apt-get install -y -qq nodejs
+fi
+
+# 2. Build static site (retry-safe for Pi Wi-Fi & peer-dep clean)
 echo "[1/5] Building HearthHub..."
 cd "$APP_DIR"
-npm install --no-audit --no-fund
+npm install --no-audit --no-fund --legacy-peer-deps --maxsockets=4 --fetch-retries=5
 npm run build
 
 # 3. Install catt in isolated Python venv (works cleanly on Pi OS Bookworm / PEP 668)
@@ -54,8 +66,9 @@ fi
 
 chmod +x "$APP_DIR/scripts/cast-keepalive.sh"
 
-# 5. Create systemd services (web server + idle-only cast keep-alive)
+# 5. Stop any existing services cleanly before rewriting unit files
 echo "[4/5] Installing systemd services..."
+sudo systemctl stop hearthhub-cast.service hearthhub-web.service 2>/dev/null || true
 
 sudo tee /etc/systemd/system/hearthhub-web.service >/dev/null << EOF
 [Unit]
@@ -112,4 +125,5 @@ echo "Useful commands:"
 echo "  Check status : systemctl status hearthhub-web hearthhub-cast"
 echo "  Cast logs    : journalctl -u hearthhub-cast -f"
 echo "  Pause casting: sudo systemctl stop hearthhub-cast"
-echo "  Update app   : git pull && npm run build && sudo systemctl restart hearthhub-web hearthhub-cast"
+echo "  Update app   : cd $APP_DIR && git pull && npm install && npm run build && sudo systemctl restart hearthhub-web hearthhub-cast"
+echo "  Uninstall    : sudo systemctl disable --now hearthhub-cast hearthhub-web && sudo rm -f /etc/systemd/system/hearthhub-*.service && sudo systemctl daemon-reload"

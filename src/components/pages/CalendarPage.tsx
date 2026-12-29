@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CalendarDays,
   Clock,
@@ -6,18 +6,18 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import type { CalendarEvent, CalendarInfo } from '../../types/hub';
-import { LOCAL_CALENDARS, parseIcsEvents } from '../../services/calendar';
+import { LOCAL_CALENDARS } from '../../services/calendar';
+import { SimpleKeyboard } from '../SimpleKeyboard';
+import { SimpleTimePicker, formatTimeDisplay } from '../SimpleTimePicker';
 import { formatEventTimeRange, isSameDay } from '../../utils/format';
 
 interface CalendarPageProps {
   events: CalendarEvent[];
   onSaveEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (id: string) => void;
-  onImportEvents: (events: CalendarEvent[]) => void;
 }
 
 const EVENT_TONES = [
@@ -67,14 +67,14 @@ export function CalendarPage({
   events,
   onSaveEvent,
   onDeleteEvent,
-  onImportEvents,
 }: CalendarPageProps) {
   const [selectedCalId, setSelectedCalId] = useState<string>('all');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CalendarEvent | null>(null);
-  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [activeField, setActiveField] = useState<'title' | 'location' | 'description' | null>(null);
+  const [activeTimeField, setActiveTimeField] = useState<'start' | 'end' | null>(null);
 
   // Composer form fields
   const [title, setTitle] = useState('');
@@ -85,8 +85,6 @@ export function CalendarPage({
   const [isAllDay, setIsAllDay] = useState(false);
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const nowMs = Date.now();
   const tomorrowMs = nowMs + 86400000;
@@ -192,28 +190,6 @@ export function CalendarPage({
     setComposerOpen(false);
   };
 
-  const handleIcsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const targetCal = selectedCalId === 'all' ? 'personal' : selectedCalId;
-      const parsed = parseIcsEvents(text, targetCal);
-      const upcoming = parsed.filter((ev) => ev.endMs >= Date.now() - 86400000);
-      if (upcoming.length === 0) {
-        setImportNotice('No upcoming events found in that .ics file.');
-      } else {
-        onImportEvents(upcoming);
-        setImportNotice(`Imported ${upcoming.length} upcoming event(s).`);
-      }
-    } catch {
-      setImportNotice('Could not read that .ics file.');
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      setTimeout(() => setImportNotice(null), 3500);
-    }
-  };
-
   const renderSection = (label: string, items: CalendarEvent[]) => {
     if (items.length === 0) return null;
     return (
@@ -309,38 +285,15 @@ export function CalendarPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".ics,text/calendar"
-            onChange={(e) => void handleIcsFile(e)}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-3)]"
-          >
-            <Upload className="h-4 w-4" />
-            <span className="hidden sm:inline">Import .ics</span>
-          </button>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 font-display text-sm font-semibold text-[var(--on-accent)] transition-transform active:scale-95"
-          >
-            <Plus className="h-4 w-4" />
-            Add Event
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 font-display text-sm font-semibold text-[var(--on-accent)] transition-transform active:scale-95"
+        >
+          <Plus className="h-4 w-4" />
+          Add Event
+        </button>
       </div>
-
-      {importNotice && (
-        <div className="mx-auto w-full max-w-6xl rounded-2xl bg-[var(--accent-container)] px-4 py-2 text-xs font-medium text-[var(--on-accent-container)]">
-          {importNotice}
-        </div>
-      )}
 
       {/* Main Content Split */}
       <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 gap-4 md:grid-cols-[1.45fr_0.95fr]">
@@ -352,8 +305,8 @@ export function CalendarPage({
                 No upcoming events
               </p>
               <p className="mt-1 max-w-sm text-sm text-[var(--ink-muted)]">
-                Add events directly here or import an exported .ics file from Google Calendar or
-                Apple Calendar—saved locally with zero sign-in.
+                Tap Add Event to schedule something using the built-in keyboard—saved locally with
+                zero sign-in.
               </p>
             </div>
           ) : (
@@ -473,12 +426,13 @@ export function CalendarPage({
             <input
               type="text"
               required
-              autoFocus
+              readOnly
               maxLength={100}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Event title"
-              className="h-[46px] w-full rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              onClick={() => setActiveField('title')}
+              onFocus={() => setActiveField('title')}
+              placeholder="Tap to enter event title"
+              className="h-[46px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -514,37 +468,51 @@ export function CalendarPage({
 
             {!isAllDay && (
               <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="h-[44px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm outline-none"
-                />
-                <input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="h-[44px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm outline-none"
-                />
+                <button
+                  type="button"
+                  onClick={() => setActiveTimeField('start')}
+                  className="flex h-[48px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 text-left transition-colors hover:bg-[var(--surface-3)]"
+                >
+                  <span className="text-xs font-medium text-[var(--ink-muted)]">Start</span>
+                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
+                    <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    {formatTimeDisplay(startTime)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTimeField('end')}
+                  className="flex h-[48px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 text-left transition-colors hover:bg-[var(--surface-3)]"
+                >
+                  <span className="text-xs font-medium text-[var(--ink-muted)]">End</span>
+                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
+                    <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    {formatTimeDisplay(endTime)}
+                  </span>
+                </button>
               </div>
             )}
 
             <input
               type="text"
+              readOnly
               maxLength={120}
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              onClick={() => setActiveField('location')}
+              onFocus={() => setActiveField('location')}
               placeholder="Location (optional)"
-              className="h-[44px] w-full rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="h-[44px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <textarea
               rows={2}
+              readOnly
               maxLength={300}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onClick={() => setActiveField('description')}
+              onFocus={() => setActiveField('description')}
               placeholder="Notes (optional)"
-              className="w-full resize-none rounded-2xl bg-[var(--surface-2)] p-3.5 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="w-full cursor-pointer resize-none rounded-2xl bg-[var(--surface-2)] p-3.5 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <button
@@ -593,6 +561,59 @@ export function CalendarPage({
           </div>
         </div>
       )}
+
+      <SimpleKeyboard
+        isOpen={activeField !== null}
+        label={
+          activeField === 'title'
+            ? 'Title'
+            : activeField === 'location'
+              ? 'Location'
+              : 'Notes'
+        }
+        value={
+          activeField === 'title'
+            ? title
+            : activeField === 'location'
+              ? location
+              : description
+        }
+        placeholder={
+          activeField === 'title'
+            ? 'Event title'
+            : activeField === 'location'
+              ? 'Where is it'
+              : 'Optional note'
+        }
+        maxLength={activeField === 'description' ? 200 : 80}
+        onChange={(nextVal) => {
+          if (activeField === 'title') setTitle(nextVal);
+          else if (activeField === 'location') setLocation(nextVal);
+          else if (activeField === 'description') setDescription(nextVal);
+        }}
+        onDone={() => setActiveField(null)}
+      />
+
+      <SimpleTimePicker
+        isOpen={activeTimeField !== null}
+        label={activeTimeField === 'end' ? 'End Time' : 'Start Time'}
+        value={activeTimeField === 'end' ? endTime : startTime}
+        onChange={(nextVal) => {
+          if (activeTimeField === 'end') {
+            setEndTime(nextVal);
+          } else {
+            setStartTime(nextVal);
+            // Bump end time +1 hour if it would fall at or before the new start
+            const [sh, sm] = nextVal.split(':').map(Number);
+            const [eh, em] = endTime.split(':').map(Number);
+            if (eh * 60 + em <= sh * 60 + sm) {
+              const nextEndHour = (sh + 1) % 24;
+              setEndTime(`${String(nextEndHour).padStart(2, '0')}:${String(sm).padStart(2, '0')}`);
+            }
+          }
+        }}
+        onClose={() => setActiveTimeField(null)}
+      />
     </div>
   );
 }

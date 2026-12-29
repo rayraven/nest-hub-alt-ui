@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pause, Play, Plus, RotateCcw, Trash2, Volume2, X } from 'lucide-react';
 import type { HubTimer, TimerColorKey } from '../../types/hub';
+import { SimpleKeyboard } from '../SimpleKeyboard';
 import { formatTimerCompact } from '../../utils/format';
 
 interface TimersPageProps {
@@ -77,6 +78,7 @@ export function TimersPage({
   onRemove,
 }: TimersPageProps) {
   const [customOpen, setCustomOpen] = useState(false);
+  const [labelKeyboardOpen, setLabelKeyboardOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState('');
   const [digits, setDigits] = useState('0500'); // MMSS
 
@@ -271,11 +273,13 @@ export function TimersPage({
 
             <input
               type="text"
+              readOnly
               value={customLabel}
-              onChange={(e) => setCustomLabel(e.target.value)}
+              onClick={() => setLabelKeyboardOpen(true)}
+              onFocus={() => setLabelKeyboardOpen(true)}
               maxLength={24}
-              placeholder="Timer label (e.g. Bread proof)"
-              className="mb-4 h-[46px] w-full rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              placeholder="Tap to name timer (e.g. Croissants)"
+              className="mb-4 h-[46px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <div className="mb-4 rounded-2xl bg-[var(--surface-2)] py-3 text-center font-mono text-4xl font-semibold tabular-nums">
@@ -309,6 +313,16 @@ export function TimersPage({
           </div>
         </div>
       )}
+
+      <SimpleKeyboard
+        isOpen={labelKeyboardOpen}
+        label="Label"
+        value={customLabel}
+        placeholder="Croissants, Bread, Tea"
+        maxLength={24}
+        onChange={setCustomLabel}
+        onDone={() => setLabelKeyboardOpen(false)}
+      />
     </div>
   );
 }

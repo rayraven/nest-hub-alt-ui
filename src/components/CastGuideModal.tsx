@@ -266,8 +266,8 @@ done`;
 
             <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
               Everything (events, notes, timers, location, theme) saves locally in the browser with
-              no accounts or expired tokens. You can also import `.ics` files exported from Google
-              Calendar or Apple Calendar directly on the Calendar page.
+              no accounts or expired tokens. Use the built-in on-screen keyboard to add events,
+              notes, timer labels, or search cities directly on the Nest Hub.
             </p>
           </section>
         </div>
