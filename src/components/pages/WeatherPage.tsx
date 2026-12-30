@@ -11,15 +11,15 @@ import sunnyImg from '../../assets/images/cottage_sunny_1798643893279.jpg';
 import morningImg from '../../assets/images/cottage_v3_morning_1798644375340.jpg';
 import cloudyImg from '../../assets/images/cottage_v2_cloudy_1798644228393.jpg';
 import cloudySunsetImg from '../../assets/images/cottage_v3_cloudy_sunset_1798644378397.jpg';
-import cloudyNightImg from '../../assets/images/cottage_v3_cloudy_night_1798644375973.jpg';
+import cloudyNightImg from '../../assets/images/cottage_v4_cloudy_night_1798662105769.jpg';
 import rainImg from '../../assets/images/cottage_v2_rain_1798644227180.jpg';
-import rainDuskImg from '../../assets/images/cottage_v3_rain_dusk_1798644377745.jpg';
-import rainNightImg from '../../assets/images/cottage_v3_rain_night_1798644376996.jpg';
-import stormImg from '../../assets/images/cottage_v2_storm_1798644228079.jpg';
+import rainDuskImg from '../../assets/images/cottage_v4_rain_dusk_1798662106189.jpg';
+import rainNightImg from '../../assets/images/cottage_v4_rain_night_1798662104094.jpg';
+import stormImg from '../../assets/images/cottage_v4_storm_1798662106879.jpg';
 import snowImg from '../../assets/images/cottage_v2_snow_1798644228840.jpg';
-import snowNightImg from '../../assets/images/cottage_v3_snow_night_1798644376939.jpg';
+import snowNightImg from '../../assets/images/cottage_v4_snow_night_1798662105626.jpg';
 import sunsetImg from '../../assets/images/cottage_v2_sunset_1798644228221.jpg';
-import nightImg from '../../assets/images/cottage_v2_night_1798644229565.jpg';
+import nightImg from '../../assets/images/cottage_v4_night_1798662103863.jpg';
 
 interface WeatherPageProps {
   now: Date;
@@ -298,17 +298,18 @@ export function WeatherPage({
             }
             hasValleyMist={
               group === 'fog' ||
-              (timeOfDay === 'dawn' && (group === 'clear' || group === 'cloudy')) ||
-              (timeOfDay === 'night' && group === 'cloudy')
+              (timeOfDay === 'dawn' && (group === 'clear' || group === 'cloudy'))
             }
             hasLightning={group === 'storm'}
             isNight={timeOfDay === 'night'}
             moonPos={
               activeSrc === cloudyNightImg
-                ? { left: '58.1%', top: '24.8%', size: '18%' }
-                : activeSrc === nightImg || activeSrc === snowNightImg
-                  ? { left: '74.6%', top: '18.8%', size: '14%' }
-                  : null
+                ? { left: '74.6%', top: '20.6%', size: '16%' }
+                : activeSrc === nightImg
+                  ? { left: '81.8%', top: '15.8%', size: '13%' }
+                  : activeSrc === snowNightImg
+                    ? { left: '75.5%', top: '18.2%', size: '13%' }
+                    : null
             }
           />
         </div>
