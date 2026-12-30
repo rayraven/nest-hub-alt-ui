@@ -167,8 +167,118 @@ body,
   will-change: transform;
 }
 
+/* Cozy Cottage Micro-Animations (transform & opacity only — Nest Hub friendly) */
+@keyframes smokeRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.5);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.62;
+  }
+  65% {
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(68px, -135px, 0) scale(2.35);
+    opacity: 0;
+  }
+}
+
+@keyframes windowFlicker {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.56;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes moonGlow {
+  0%,
+  100% {
+    opacity: 0.26;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes fireflyFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.1;
+  }
+  30% {
+    opacity: 0.95;
+    transform: translate3d(12px, -14px, 0) scale(1.15);
+  }
+  65% {
+    opacity: 0.55;
+    transform: translate3d(-8px, -26px, 0) scale(0.95);
+  }
+}
+
+@keyframes mistDrift {
+  0%,
+  100% {
+    transform: translate3d(-6%, 0, 0);
+    opacity: 0.32;
+  }
+  50% {
+    transform: translate3d(8%, -5px, 0);
+    opacity: 0.58;
+  }
+}
+
+@keyframes skyWisp {
+  0% {
+    transform: translate3d(-18%, 0, 0);
+  }
+  50% {
+    transform: translate3d(22%, -6px, 0);
+  }
+  100% {
+    transform: translate3d(-18%, 0, 0);
+  }
+}
+
+@keyframes lightningFlash {
+  0%,
+  88%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  89% {
+    opacity: 0.24;
+  }
+  90.2% {
+    opacity: 0.06;
+  }
+  91% {
+    opacity: 0.16;
+  }
+}
+
+@keyframes sceneFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .weather-anim,
+  .cottage-anim,
   .colon-pulse,
   .eq-bar {
     animation: none !important;

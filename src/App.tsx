@@ -38,8 +38,8 @@ import { fetchPiState, savePiState, type SyncedHubState } from './services/piSyn
 import type { RadioStatus } from './types/hub';
 
 const PAGE_ORDER: PageId[] = [
-  'clock',
   'weather',
+  'clock',
   'calendar',
   'timers',
   'notes',
@@ -58,7 +58,7 @@ const NIGHT_REDIM_IDLE_MS = 2 * 60 * 1000;
 export default function App() {
   // Preferences & UI shell
   const [prefs, setPrefs] = useState<HubPreferences>(() => loadPreferences());
-  const [activePage, setActivePage] = useState<PageId>('clock');
+  const [activePage, setActivePage] = useState<PageId>('weather');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [soundReady, setSoundReady] = useState(false);
@@ -782,6 +782,32 @@ export default function App() {
         className="no-scrollbar flex min-h-0 w-full flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth"
       >
         <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+          <WeatherPage
+            now={now}
+            clockFormat={prefs.clockFormat}
+            onToggleClockFormat={() => {
+              const next = prefs.clockFormat === '12h' ? '24h' : '12h';
+              updatePrefs({ clockFormat: next });
+              showToast(`Clock: ${next === '12h' ? '12-hour' : '24-hour'}`);
+            }}
+            weather={weather}
+            loading={weatherLoading}
+            error={weatherError}
+            unit={prefs.tempUnit}
+            onRefresh={() => void loadWeather()}
+            onSelectLocation={(loc) =>
+              updatePrefs({
+                locationName: loc.name,
+                latitude: loc.latitude,
+                longitude: loc.longitude,
+              })
+            }
+            onToggleUnit={() => updatePrefs({ tempUnit: prefs.tempUnit === 'F' ? 'C' : 'F' })}
+            isActive={!dimClockOpen && activePage === 'weather'}
+          />
+        </section>
+
+        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
           <ClockHomePage
             now={now}
             clockFormat={prefs.clockFormat}
@@ -800,25 +826,6 @@ export default function App() {
             onNavigate={scrollToPage}
             isActive={!dimClockOpen && activePage === 'clock'}
             onOpenDimClock={() => setDimClockOpen(true)}
-          />
-        </section>
-
-        <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
-          <WeatherPage
-            weather={weather}
-            loading={weatherLoading}
-            error={weatherError}
-            unit={prefs.tempUnit}
-            onRefresh={() => void loadWeather()}
-            onSelectLocation={(loc) =>
-              updatePrefs({
-                locationName: loc.name,
-                latitude: loc.latitude,
-                longitude: loc.longitude,
-              })
-            }
-            onToggleUnit={() => updatePrefs({ tempUnit: prefs.tempUnit === 'F' ? 'C' : 'F' })}
-            isActive={!dimClockOpen && activePage === 'weather'}
           />
         </section>
 

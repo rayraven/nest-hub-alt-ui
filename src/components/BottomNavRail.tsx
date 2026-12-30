@@ -22,8 +22,8 @@ interface NavTab {
 }
 
 const NAV_TABS: NavTab[] = [
-  { id: 'clock', label: 'Clock', icon: Clock },
   { id: 'weather', label: 'Weather', icon: CloudSun },
+  { id: 'clock', label: 'Clock', icon: Clock },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'timers', label: 'Timers', icon: Timer },
   { id: 'notes', label: 'Notes', icon: StickyNote },
