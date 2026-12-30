@@ -1,11 +1,13 @@
 import { Loader2, Pause, Play, Radio } from 'lucide-react';
 import { RADIO_STATIONS, type RadioStation } from '../../data/radio';
+import type { RadioNowPlaying } from '../../services/radioMeta';
 import type { RadioStatus } from '../../types/hub';
 
 interface RadioPageProps {
   currentStation: RadioStation | null;
   status: RadioStatus;
   errorMsg: string | null;
+  nowPlaying: RadioNowPlaying | null;
   onSelectStation: (station: RadioStation) => void;
   onTogglePlay: () => void;
 }
@@ -14,6 +16,7 @@ export function RadioPage({
   currentStation,
   status,
   errorMsg,
+  nowPlaying,
   onSelectStation,
   onTogglePlay,
 }: RadioPageProps) {
@@ -22,11 +25,12 @@ export function RadioPage({
   const activeStation = currentStation || RADIO_STATIONS[0];
   const isHttpsPage =
     typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const showTrack = Boolean(nowPlaying?.title && (isPlaying || isLoading));
 
   return (
     <div className="flex h-full w-full items-center justify-center p-3 sm:p-4">
       <div className="grid h-full min-h-0 w-full max-w-6xl grid-rows-[auto_1fr] gap-3 md:gap-3.5">
-        {/* Top Hero: Now Playing Console */}
+        {/* Top Hero: Now Playing Console with Live Song Metadata */}
         <div
           className={`flex items-center justify-between gap-4 rounded-[28px] p-4 transition-colors duration-300 sm:p-5 ${activeStation.cardClass}`}
         >
@@ -46,20 +50,22 @@ export function RadioPage({
               )}
             </button>
 
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center gap-2 text-xs font-semibold opacity-80">
-                <Radio className="h-3.5 w-3.5" />
-                <span>
+                <Radio className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
                   {isPlaying
-                    ? 'Live now'
+                    ? showTrack
+                      ? `Live now · ${activeStation.name}`
+                      : 'Live now'
                     : isLoading
-                      ? 'Connecting…'
+                      ? `Connecting · ${activeStation.name}`
                       : status === 'error'
                         ? 'Stream unavailable'
                         : 'Ready to play'}
                 </span>
                 {isPlaying && (
-                  <span className="ml-1 inline-flex h-3 items-end gap-[2px]" aria-hidden="true">
+                  <span className="ml-0.5 inline-flex h-3 shrink-0 items-end gap-[2px]" aria-hidden="true">
                     <span
                       className="eq-bar w-[3px] rounded-full bg-current"
                       style={{ animationDelay: '0s' }}
@@ -76,10 +82,13 @@ export function RadioPage({
                 )}
               </div>
               <h1 className="truncate font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-                {activeStation.name}
+                {showTrack && nowPlaying ? nowPlaying.title : activeStation.name}
               </h1>
               <p className="truncate text-sm opacity-80">
-                {errorMsg || `${activeStation.tagline} · ${activeStation.location}`}
+                {errorMsg ||
+                  (showTrack && nowPlaying?.subtitle
+                    ? nowPlaying.subtitle
+                    : `${activeStation.tagline} · ${activeStation.location}`)}
               </p>
             </div>
           </div>

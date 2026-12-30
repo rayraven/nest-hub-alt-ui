@@ -64,7 +64,7 @@ if [ -z "$HUB" ]; then
   exit 1
 fi
 
-chmod +x "$APP_DIR/scripts/cast-keepalive.sh"
+chmod +x "$APP_DIR/scripts/cast-keepalive.sh" "$APP_DIR/scripts/serve-pi.py"
 
 # 5. Stop any existing services cleanly before rewriting unit files
 echo "[4/5] Installing systemd services..."
@@ -80,7 +80,7 @@ Wants=network-online.target
 Type=simple
 User=$USER
 WorkingDirectory=$APP_DIR
-ExecStart=/usr/bin/python3 -m http.server $PORT --bind 0.0.0.0 --directory $APP_DIR/dist
+ExecStart=/usr/bin/python3 $APP_DIR/scripts/serve-pi.py --port $PORT --bind 0.0.0.0 --directory $APP_DIR/dist
 Restart=always
 RestartSec=5
 

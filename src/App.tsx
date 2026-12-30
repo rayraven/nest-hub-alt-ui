@@ -33,6 +33,7 @@ import { NotesPage } from './components/pages/NotesPage';
 import { KitchenPage } from './components/pages/KitchenPage';
 import { RadioPage } from './components/pages/RadioPage';
 import { RADIO_STATIONS, type RadioStation } from './data/radio';
+import { subscribeRadioMetadata, type RadioNowPlaying } from './services/radioMeta';
 import type { RadioStatus } from './types/hub';
 
 const PAGE_ORDER: PageId[] = [
@@ -78,6 +79,7 @@ export default function App() {
   const [radioStation, setRadioStation] = useState<RadioStation | null>(RADIO_STATIONS[0]);
   const [radioStatus, setRadioStatus] = useState<RadioStatus>('idle');
   const [radioError, setRadioError] = useState<string | null>(null);
+  const [radioNowPlaying, setRadioNowPlaying] = useState<RadioNowPlaying | null>(null);
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
   const radioAttemptRef = useRef<{ stationId: string; usedBackup: boolean }>({
     stationId: '',
@@ -555,6 +557,16 @@ export default function App() {
     };
   }, []);
 
+  // Live song metadata for the active playing station
+  useEffect(() => {
+    if (!radioStation || (radioStatus !== 'playing' && radioStatus !== 'loading')) {
+      setRadioNowPlaying(null);
+      return;
+    }
+    setRadioNowPlaying(null);
+    return subscribeRadioMetadata(radioStation.id, setRadioNowPlaying);
+  }, [radioStation, radioStatus]);
+
   const stopRadio = () => {
     const audio = radioAudioRef.current;
     if (audio) {
@@ -717,6 +729,7 @@ export default function App() {
             currentStation={radioStation}
             status={radioStatus}
             errorMsg={radioError}
+            nowPlaying={radioNowPlaying}
             onSelectStation={handleSelectStation}
             onTogglePlay={handleToggleRadioPlay}
           />
