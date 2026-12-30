@@ -164,12 +164,12 @@ export function ClockHomePage({
     nextSixHours.some((h) => h.precipChance > 0);
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-3.5 sm:p-5">
-      <div className="grid h-full w-full max-w-6xl grid-cols-1 gap-3.5 md:grid-cols-[0.88fr_1.12fr] md:gap-4">
+    <div className="flex h-full w-full items-center justify-center p-3 sm:p-3.5">
+      <div className="grid h-full w-full max-w-6xl grid-cols-1 gap-3 md:grid-cols-[0.88fr_1.12fr] md:gap-3.5">
         {/* LEFT COLUMN: Clock + Solar Arc stacked above Active Timers */}
-        <div className="grid min-h-0 grid-rows-[1.18fr_0.82fr] gap-3.5 md:gap-4">
+        <div className="grid min-h-0 grid-rows-[1.18fr_0.82fr] gap-3 md:gap-3.5">
           {/* Expressive Clock Card */}
-          <div className="relative flex flex-col items-center justify-center rounded-[30px] bg-[#e8eef3] px-5 py-4 text-center text-[#1a2636] transition-colors duration-300 dark:bg-[#1f2836] dark:text-[#edf2f7]">
+          <div className="relative flex flex-col items-center justify-center rounded-[28px] bg-[#e8eef3] px-4 py-2.5 text-center text-[#1a2636] transition-colors duration-300 dark:bg-[#1f2836] dark:text-[#edf2f7]">
             {/* Subtle Dim Night Clock button */}
             <button
               type="button"
@@ -188,23 +188,23 @@ export function ClockHomePage({
               title={`Tap to switch to ${clockFormat === '12h' ? '24-hour' : '12-hour'} format`}
               className="m3-spring font-display flex items-baseline justify-center font-semibold tracking-tight tabular-nums leading-none transition-transform active:scale-[0.98]"
             >
-              <span className="text-[clamp(4.4rem,10.6vw,7.25rem)] text-[#1a2636] dark:text-[#edf2f7]">
+              <span className="text-[clamp(3.8rem,9.2vw,6.2rem)] text-[#1a2636] dark:text-[#edf2f7]">
                 {displayHours}
               </span>
-              <span className="colon-pulse px-0.5 text-[clamp(3.8rem,9vw,6.1rem)] text-[#4a6078] dark:text-[#a2b6cc]">
+              <span className="colon-pulse px-0.5 text-[clamp(3.2rem,7.8vw,5.2rem)] text-[#4a6078] dark:text-[#a2b6cc]">
                 :
               </span>
-              <span className="text-[clamp(4.4rem,10.6vw,7.25rem)] text-[#2f5e85] dark:text-[#8ec2eb]">
+              <span className="text-[clamp(3.8rem,9.2vw,6.2rem)] text-[#2f5e85] dark:text-[#8ec2eb]">
                 {displayMinutes}
               </span>
               {clockFormat === '12h' && (
-                <span className="ml-2 font-display text-[clamp(1.1rem,2.4vw,1.6rem)] font-semibold tracking-normal text-[#4a6078] dark:text-[#a2b6cc]">
+                <span className="ml-2 font-display text-[clamp(1rem,2.1vw,1.45rem)] font-semibold tracking-normal text-[#4a6078] dark:text-[#a2b6cc]">
                   {period}
                 </span>
               )}
             </button>
 
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-display text-base font-medium text-[#4a6078] dark:text-[#a2b6cc] sm:text-lg">
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 font-display text-sm font-medium text-[#4a6078] dark:text-[#a2b6cc] sm:text-base">
               <span>{dateString}</span>
               <span aria-hidden="true">·</span>
               <span className="font-semibold text-[#1a3450] dark:text-[#d5e6f7]">
@@ -213,10 +213,10 @@ export function ClockHomePage({
             </div>
 
             {/* Sunrise-to-Sunset Curved Arc with Glowing Sun Dot */}
-            <div className="mt-2.5 w-full max-w-[336px]">
+            <div className="mt-1.5 w-full max-w-[330px]">
               <svg
                 viewBox="0 0 280 50"
-                className="h-[50px] w-full overflow-visible"
+                className="h-[44px] w-full overflow-visible"
                 aria-hidden="true"
               >
                 <defs>
@@ -285,7 +285,7 @@ export function ClockHomePage({
           </div>
 
           {/* Active Timers + Quick Chips */}
-          <div className="flex min-h-0 flex-col justify-between gap-2.5 rounded-[30px] bg-[var(--surface-1)] px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex min-h-0 flex-col justify-between gap-2 rounded-[28px] bg-[var(--surface-1)] px-4 py-3 sm:px-4 sm:py-3.5">
             <button
               type="button"
               onClick={() => onNavigate('timers')}

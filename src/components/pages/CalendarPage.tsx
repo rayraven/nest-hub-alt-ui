@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   Pencil,
@@ -15,39 +17,34 @@ import { SimpleTimePicker, formatTimeDisplay } from '../SimpleTimePicker';
 import { formatEventTimeRange, isSameDay } from '../../utils/format';
 
 interface CalendarPageProps {
+  now: Date;
   events: CalendarEvent[];
   onSaveEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (id: string) => void;
 }
 
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 const EVENT_TONES = [
   {
-    chipLight: 'bg-[#d6daf7] text-[#22255a]',
-    chipDark: 'dark:bg-[#2c3054] dark:text-[#d9dcfb]',
+    dot: 'bg-[#4f56a8] dark:bg-[#9aa1f0]',
     cardLight: 'bg-[#dfe2fa] text-[#1d204f]',
     cardDark: 'dark:bg-[#282b47] dark:text-[#e6e7fc]',
-    progressBar: 'bg-[#4f56a8] dark:bg-[#9aa1f0]',
   },
   {
-    chipLight: 'bg-[#cfe0d4] text-[#173928]',
-    chipDark: 'dark:bg-[#22392c] dark:text-[#cae8d6]',
+    dot: 'bg-[#2f6d4f] dark:bg-[#82cca6]',
     cardLight: 'bg-[#d7e5da] text-[#163425]',
     cardDark: 'dark:bg-[#213328] dark:text-[#d6eedf]',
-    progressBar: 'bg-[#2f6d4f] dark:bg-[#82cca6]',
   },
   {
-    chipLight: 'bg-[#f8dfc0] text-[#4d2f0e]',
-    chipDark: 'dark:bg-[#49321b] dark:text-[#fce0bc]',
+    dot: 'bg-[#b56a25] dark:bg-[#f0b476]',
     cardLight: 'bg-[#fae5cb] text-[#472b0c]',
     cardDark: 'dark:bg-[#3f2c1b] dark:text-[#fce3c5]',
-    progressBar: 'bg-[#b56a25] dark:bg-[#f0b476]',
   },
   {
-    chipLight: 'bg-[#f3d4de] text-[#4f1c31]',
-    chipDark: 'dark:bg-[#462332] dark:text-[#f8cedd]',
+    dot: 'bg-[#a6446a] dark:bg-[#eb98b8]',
     cardLight: 'bg-[#f7dce5] text-[#4a1b2e]',
     cardDark: 'dark:bg-[#3d212d] dark:text-[#f9d7e3]',
-    progressBar: 'bg-[#a6446a] dark:bg-[#eb98b8]',
   },
 ];
 
@@ -63,13 +60,44 @@ function toTimeInputValue(ms: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+interface DayCell {
+  key: string;
+  date: Date;
+  inMonth: boolean;
+  isToday: boolean;
+}
+
+function buildMonthGrid(year: number, month: number, today: Date): DayCell[] {
+  const firstOfMonth = new Date(year, month, 1);
+  // Monday-first index: Mon=0 ... Sun=6
+  const startOffset = (firstOfMonth.getDay() + 6) % 7;
+  const gridStart = new Date(year, month, 1 - startOffset);
+
+  const cells: DayCell[] = [];
+  for (let i = 0; i < 42; i++) {
+    const cellDate = new Date(
+      gridStart.getFullYear(),
+      gridStart.getMonth(),
+      gridStart.getDate() + i
+    );
+    cells.push({
+      key: `${cellDate.getFullYear()}-${cellDate.getMonth()}-${cellDate.getDate()}`,
+      date: cellDate,
+      inMonth: cellDate.getMonth() === month,
+      isToday: isSameDay(cellDate.getTime(), today.getTime()),
+    });
+  }
+  return cells;
+}
+
 export function CalendarPage({
+  now,
   events,
   onSaveEvent,
   onDeleteEvent,
 }: CalendarPageProps) {
-  const [selectedCalId, setSelectedCalId] = useState<string>('all');
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [viewMonthOffset, setViewMonthOffset] = useState(0);
+  const [selectedDateMs, setSelectedDateMs] = useState<number | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CalendarEvent | null>(null);
@@ -79,51 +107,69 @@ export function CalendarPage({
   // Composer form fields
   const [title, setTitle] = useState('');
   const [calendarId, setCalendarId] = useState('personal');
-  const [dateStr, setDateStr] = useState(() => toDateInputValue(Date.now()));
+  const [dateStr, setDateStr] = useState(() => toDateInputValue(now.getTime()));
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:00');
   const [isAllDay, setIsAllDay] = useState(false);
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
 
-  const nowMs = Date.now();
-  const tomorrowMs = nowMs + 86400000;
+  const viewDate = useMemo(
+    () => new Date(now.getFullYear(), now.getMonth() + viewMonthOffset, 1),
+    [now, viewMonthOffset]
+  );
 
-  const filteredEvents = useMemo(() => {
-    const base =
-      selectedCalId === 'all'
-        ? events
-        : events.filter((ev) => ev.calendarId === selectedCalId);
-    return [...base]
+  const monthLabel = viewDate.toLocaleDateString([], {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const monthCells = useMemo(
+    () => buildMonthGrid(viewDate.getFullYear(), viewDate.getMonth(), now),
+    [viewDate, now]
+  );
+
+  // Map YYYY-M-D -> event tone dots for quick glance on month cells
+  const eventDotsByDay = useMemo(() => {
+    const map = new Map<string, number[]>();
+    for (const ev of events) {
+      const d = new Date(ev.startMs);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      const existing = map.get(key) || [];
+      if (existing.length < 3) {
+        existing.push(ev.toneIndex);
+        map.set(key, existing);
+      }
+    }
+    return map;
+  }, [events]);
+
+  const nowMs = now.getTime();
+
+  const visibleEvents = useMemo(() => {
+    if (selectedDateMs !== null) {
+      return [...events]
+        .filter((ev) => isSameDay(ev.startMs, selectedDateMs))
+        .sort((a, b) => a.startMs - b.startMs);
+    }
+    return [...events]
       .filter((ev) => ev.endMs >= nowMs - 15 * 60 * 1000)
       .sort((a, b) => a.startMs - b.startMs);
-  }, [events, selectedCalId, nowMs]);
-
-  const grouped = useMemo(() => {
-    const today: CalendarEvent[] = [];
-    const tomorrow: CalendarEvent[] = [];
-    const upcoming: CalendarEvent[] = [];
-
-    for (const ev of filteredEvents) {
-      if (isSameDay(ev.startMs, nowMs)) today.push(ev);
-      else if (isSameDay(ev.startMs, tomorrowMs)) tomorrow.push(ev);
-      else upcoming.push(ev);
-    }
-    return { today, tomorrow, upcoming };
-  }, [filteredEvents, nowMs, tomorrowMs]);
-
-  const selectedEvent =
-    filteredEvents.find((ev) => ev.id === selectedEventId) || filteredEvents[0] || null;
+  }, [events, selectedDateMs, nowMs]);
 
   const openCreate = () => {
-    const nextHour = new Date();
-    nextHour.setMinutes(0, 0, 0);
-    nextHour.setHours(nextHour.getHours() + 1);
+    const baseDate = selectedDateMs !== null ? new Date(selectedDateMs) : new Date(now);
+    const nextHour = new Date(baseDate);
+    if (selectedDateMs === null || isSameDay(selectedDateMs, nowMs)) {
+      nextHour.setHours(now.getHours() + 1, 0, 0, 0);
+    } else {
+      nextHour.setHours(10, 0, 0, 0);
+    }
     const endHour = new Date(nextHour.getTime() + 3600000);
 
     setEditingId(null);
     setTitle('');
-    setCalendarId(selectedCalId === 'all' ? 'personal' : selectedCalId);
+    setCalendarId('personal');
     setDateStr(toDateInputValue(nextHour.getTime()));
     setStartTime(toTimeInputValue(nextHour.getTime()));
     setEndTime(toTimeInputValue(endHour.getTime()));
@@ -186,238 +232,251 @@ export function CalendarPage({
     };
 
     onSaveEvent(saved);
-    setSelectedEventId(saved.id);
     setComposerOpen(false);
   };
 
-  const renderSection = (label: string, items: CalendarEvent[]) => {
-    if (items.length === 0) return null;
-    return (
-      <div className="space-y-2.5">
-        <p className="px-1 text-xs font-semibold text-[var(--ink-muted)]">{label}</p>
-        {items.map((ev) => {
-          const tone = EVENT_TONES[ev.toneIndex % EVENT_TONES.length];
-          const isNow = ev.startMs <= nowMs && ev.endMs >= nowMs;
-          const progress = isNow
-            ? Math.max(
-                6,
-                Math.min(100, ((nowMs - ev.startMs) / Math.max(1, ev.endMs - ev.startMs)) * 100)
-              )
-            : 0;
-          const isSelected = selectedEvent?.id === ev.id;
-
-          return (
-            <button
-              key={ev.id}
-              type="button"
-              onClick={() => setSelectedEventId(ev.id)}
-              className={`m3-spring flex w-full flex-col gap-2 rounded-[22px] px-5 py-4 text-left transition-all duration-150 active:scale-[0.99] ${tone.cardLight} ${tone.cardDark} ${
-                isSelected ? 'ring-2 ring-[var(--accent)]' : ''
-              }`}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
-                  <span className="font-mono text-sm font-medium tabular-nums opacity-85 shrink-0">
-                    {formatEventTimeRange(ev.startMs, ev.endMs, ev.isAllDay)}
-                  </span>
-                  <span className="truncate font-display text-lg font-semibold">
-                    {ev.title}
-                  </span>
-                  {isNow && <span className="text-xs font-semibold opacity-80">Now</span>}
-                </div>
-                {ev.location && (
-                  <span className="max-w-[180px] truncate text-xs opacity-75">
-                    {ev.location}
-                  </span>
-                )}
-              </div>
-              {isNow && (
-                <div className="h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
-                  <div
-                    className={`h-full rounded-full ${tone.progressBar}`}
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    );
+  const handlePickDay = (cell: DayCell) => {
+    const cellMs = cell.date.getTime();
+    if (selectedDateMs !== null && isSameDay(selectedDateMs, cellMs)) {
+      setSelectedDateMs(null);
+    } else {
+      setSelectedDateMs(cellMs);
+    }
   };
 
+  const listHeading =
+    selectedDateMs !== null
+      ? new Date(selectedDateMs).toLocaleDateString([], {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        })
+      : 'Upcoming';
+
   return (
-    <div className="flex h-full w-full flex-col gap-4 overflow-hidden p-4 sm:p-6">
-      {/* Header & Filter Chips */}
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--ink)]">
-            Calendar
-          </h1>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedCalId('all')}
-              className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition-colors whitespace-nowrap ${
-                selectedCalId === 'all'
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                  : 'bg-[var(--surface-2)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              All
-            </button>
-            {LOCAL_CALENDARS.map((cal) => {
-              const tone = EVENT_TONES[cal.toneIndex % EVENT_TONES.length];
-              const isSelected = selectedCalId === cal.id;
+    <div className="flex h-full w-full items-center justify-center overflow-hidden p-3 sm:p-4">
+      <div className="grid h-full min-h-0 w-full max-w-6xl grid-cols-1 gap-3 md:grid-cols-[1.18fr_0.82fr] md:gap-4">
+        {/* LEFT: Current Month Calendar Grid */}
+        <section className="flex min-h-0 flex-col rounded-[28px] bg-[var(--surface-1)] p-3.5 sm:p-4">
+          {/* Month Navigation Header */}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate font-display text-xl font-semibold tracking-tight text-[var(--ink)] sm:text-2xl">
+                {monthLabel}
+              </h1>
+              {(viewMonthOffset !== 0 || selectedDateMs !== null) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMonthOffset(0);
+                    setSelectedDateMs(null);
+                  }}
+                  className="shrink-0 rounded-full bg-[var(--accent-container)] px-3 py-1 text-xs font-semibold text-[var(--on-accent-container)]"
+                >
+                  Today
+                </button>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMonthOffset((m) => m - 1)}
+                aria-label="Previous month"
+                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-3)]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMonthOffset((m) => m + 1)}
+                aria-label="Next month"
+                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-3)]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Weekday Row (Monday first) */}
+          <div className="mb-1 grid grid-cols-7 text-center">
+            {WEEKDAYS.map((day) => (
+              <span
+                key={day}
+                className="py-0.5 text-xs font-semibold text-[var(--ink-muted)]"
+              >
+                {day}
+              </span>
+            ))}
+          </div>
+
+          {/* 6-Row Month Grid */}
+          <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-1">
+            {monthCells.map((cell) => {
+              const dots = eventDotsByDay.get(cell.key) || [];
+              const isSelected =
+                selectedDateMs !== null && isSameDay(cell.date.getTime(), selectedDateMs);
+
               return (
                 <button
-                  key={cal.id}
+                  key={cell.key}
                   type="button"
-                  onClick={() => setSelectedCalId(cal.id)}
-                  className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition-all whitespace-nowrap ${tone.chipLight} ${tone.chipDark} ${
-                    isSelected ? 'ring-2 ring-[var(--ink)]/40' : 'opacity-80 hover:opacity-100'
+                  onClick={() => handlePickDay(cell)}
+                  aria-label={cell.date.toLocaleDateString([], {
+                    weekday: 'long',
+                    month: 'long',
+                    day: 'numeric',
+                  })}
+                  className={`flex min-h-0 flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors ${
+                    cell.isToday
+                      ? 'bg-[var(--accent)] font-bold text-[var(--on-accent)] shadow-xs'
+                      : isSelected
+                        ? 'bg-[var(--accent-container)] font-semibold text-[var(--on-accent-container)] ring-2 ring-[var(--accent)]'
+                        : cell.inMonth
+                          ? 'text-[var(--ink)] hover:bg-[var(--surface-2)]'
+                          : 'text-[var(--ink-muted)] opacity-38 hover:opacity-70'
                   }`}
                 >
-                  {cal.summary}
+                  <span className="font-display text-base leading-none tabular-nums sm:text-lg">
+                    {cell.date.getDate()}
+                  </span>
+                  <span className="flex h-[5px] items-center gap-[3px]">
+                    {dots.map((toneIdx, idx) => (
+                      <span
+                        key={idx}
+                        className={`h-[5px] w-[5px] rounded-full ${
+                          cell.isToday
+                            ? 'bg-current opacity-85'
+                            : EVENT_TONES[toneIdx % EVENT_TONES.length].dot
+                        }`}
+                      />
+                    ))}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 font-display text-sm font-semibold text-[var(--on-accent)] transition-transform active:scale-95"
-        >
-          <Plus className="h-4 w-4" />
-          Add Event
-        </button>
-      </div>
-
-      {/* Main Content Split */}
-      <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 gap-4 md:grid-cols-[1.45fr_0.95fr]">
-        <div className="space-y-4 overflow-y-auto pr-1">
-          {filteredEvents.length === 0 ? (
-            <div className="flex h-full min-h-[220px] flex-col items-center justify-center rounded-[28px] bg-[var(--surface-1)] p-8 text-center">
-              <CalendarDays className="mb-3 h-10 w-10 text-[var(--ink-muted)] opacity-60" />
-              <p className="font-display text-xl font-semibold text-[var(--ink)]">
-                No upcoming events
-              </p>
-              <p className="mt-1 max-w-sm text-sm text-[var(--ink-muted)]">
-                Tap Add Event to schedule something using the built-in keyboard—saved locally with
-                zero sign-in.
-              </p>
+        {/* RIGHT: Upcoming or Selected Day Events */}
+        <aside className="flex min-h-0 flex-col rounded-[28px] bg-[var(--surface-1)] p-3.5 sm:p-4">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate font-display text-lg font-semibold text-[var(--ink)] sm:text-xl">
+                {listHeading}
+              </h2>
+              {selectedDateMs !== null && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateMs(null)}
+                  className="shrink-0 rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                >
+                  All
+                </button>
+              )}
             </div>
-          ) : (
-            <>
-              {renderSection(
-                `Today · ${new Date(nowMs).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`,
-                grouped.today
-              )}
-              {renderSection(
-                `Tomorrow · ${new Date(tomorrowMs).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`,
-                grouped.tomorrow
-              )}
-              {renderSection('Upcoming', grouped.upcoming)}
-            </>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3.5 font-display text-xs font-semibold text-[var(--on-accent)] transition-transform active:scale-95 sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Add
+            </button>
+          </div>
 
-        {/* Right Detail Panel */}
-        <aside className="hidden min-h-0 flex-col justify-between overflow-y-auto rounded-[28px] bg-[var(--surface-1)] p-6 md:flex">
-          {selectedEvent ? (
-            <>
-              <div className="space-y-4">
-                <div>
-                  <p className="text-xs font-medium text-[var(--ink-muted)]">
-                    {selectedEvent.calendarName}
-                  </p>
-                  <h2 className="mt-1 font-display text-2xl font-semibold leading-snug text-[var(--ink)]">
-                    {selectedEvent.title}
-                  </h2>
-                </div>
-
-                <div className="space-y-2.5 text-sm text-[var(--ink-muted)]">
-                  <div className="flex items-center gap-2.5">
-                    <Clock className="h-4 w-4 shrink-0" />
-                    <span className="tabular-nums">
-                      {new Date(selectedEvent.startMs).toLocaleDateString([], {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })}{' '}
-                      ·{' '}
-                      {formatEventTimeRange(
-                        selectedEvent.startMs,
-                        selectedEvent.endMs,
-                        selectedEvent.isAllDay
-                      )}
-                    </span>
-                  </div>
-
-                  {selectedEvent.location && (
-                    <div className="flex items-start gap-2.5">
-                      <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{selectedEvent.location}</span>
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+            {visibleEvents.length === 0 ? (
+              <div className="flex h-full min-h-[140px] flex-col items-center justify-center rounded-[22px] bg-[var(--surface-2)]/55 p-5 text-center">
+                <CalendarDays className="mb-2 h-8 w-8 text-[var(--ink-muted)] opacity-60" />
+                <p className="font-display text-base font-semibold text-[var(--ink)]">
+                  {selectedDateMs !== null ? 'No events this day' : 'Clear schedule'}
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                  Tap Add to save a local reminder.
+                </p>
+              </div>
+            ) : (
+              visibleEvents.map((ev) => {
+                const tone = EVENT_TONES[ev.toneIndex % EVENT_TONES.length];
+                const isTodayEv = isSameDay(ev.startMs, nowMs);
+                return (
+                  <article
+                    key={ev.id}
+                    className={`rounded-[20px] p-3.5 ${tone.cardLight} ${tone.cardDark}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-base font-semibold leading-snug">
+                          {ev.title}
+                        </p>
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs opacity-85 tabular-nums">
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {selectedDateMs === null &&
+                              (isTodayEv
+                                ? 'Today · '
+                                : `${new Date(ev.startMs).toLocaleDateString([], {
+                                    weekday: 'short',
+                                    day: 'numeric',
+                                    month: 'short',
+                                  })} · `)}
+                            {formatEventTimeRange(ev.startMs, ev.endMs, ev.isAllDay)}
+                          </span>
+                        </p>
+                        {ev.location && (
+                          <p className="mt-0.5 flex items-center gap-1 truncate text-xs opacity-75">
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{ev.location}</span>
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(ev)}
+                          aria-label={`Edit ${ev.title}`}
+                          className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-black/10 transition-colors hover:bg-black/20 dark:bg-white/12"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(ev)}
+                          aria-label={`Delete ${ev.title}`}
+                          className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-black/10 transition-colors hover:bg-black/20 dark:bg-white/12"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-
-                {selectedEvent.description && (
-                  <p className="line-clamp-5 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">
-                    {selectedEvent.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-6 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEdit(selectedEvent)}
-                  className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--surface-2)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-3)]"
-                >
-                  <Pencil className="h-4 w-4" />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingDelete(selectedEvent)}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#fdeceb] px-4 text-sm font-semibold text-[#8c2c23] hover:opacity-90 dark:bg-[#49221e] dark:text-[#f8b9b3]"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="flex h-full items-center justify-center text-center text-sm text-[var(--ink-muted)]">
-              Select an event to view or edit details.
-            </div>
-          )}
+                  </article>
+                );
+              })
+            )}
+          </div>
         </aside>
       </div>
 
       {/* Add / Edit Event Composer */}
       {composerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3"
           onClick={() => setComposerOpen(false)}
         >
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-3.5 rounded-[32px] bg-[var(--surface-1)] p-6 text-[var(--ink)] shadow-xl"
+            className="max-h-[94vh] w-full max-w-md space-y-2.5 overflow-y-auto rounded-[28px] bg-[var(--surface-1)] p-5 text-[var(--ink)] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold">
+              <h2 className="font-display text-lg font-semibold">
                 {editingId ? 'Edit Event' : 'New Event'}
               </h2>
               <button
                 type="button"
                 onClick={() => setComposerOpen(false)}
                 aria-label="Close event form"
-                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[var(--surface-2)]"
+                className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[var(--surface-2)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -432,15 +491,15 @@ export function CalendarPage({
               onClick={() => setActiveField('title')}
               onFocus={() => setActiveField('title')}
               placeholder="Tap to enter event title"
-              className="h-[46px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="h-[44px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <select
                 value={calendarId}
                 onChange={(e) => setCalendarId(e.target.value)}
                 aria-label="Calendar category"
-                className="h-[44px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm font-medium outline-none"
+                className="h-[42px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm font-medium outline-none"
               >
                 {LOCAL_CALENDARS.map((cal) => (
                   <option key={cal.id} value={cal.id}>
@@ -452,7 +511,7 @@ export function CalendarPage({
                 type="date"
                 value={dateStr}
                 onChange={(e) => setDateStr(e.target.value)}
-                className="h-[44px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm outline-none"
+                className="h-[42px] rounded-2xl bg-[var(--surface-2)] px-3 text-sm outline-none"
               />
             </div>
 
@@ -467,14 +526,14 @@ export function CalendarPage({
             </label>
 
             {!isAllDay && (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveTimeField('start')}
-                  className="flex h-[48px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 text-left transition-colors hover:bg-[var(--surface-3)]"
+                  className="flex h-[44px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-3.5 text-left transition-colors hover:bg-[var(--surface-3)]"
                 >
                   <span className="text-xs font-medium text-[var(--ink-muted)]">Start</span>
-                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-1 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
                     <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
                     {formatTimeDisplay(startTime)}
                   </span>
@@ -482,10 +541,10 @@ export function CalendarPage({
                 <button
                   type="button"
                   onClick={() => setActiveTimeField('end')}
-                  className="flex h-[48px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-4 text-left transition-colors hover:bg-[var(--surface-3)]"
+                  className="flex h-[44px] items-center justify-between rounded-2xl bg-[var(--surface-2)] px-3.5 text-left transition-colors hover:bg-[var(--surface-3)]"
                 >
                   <span className="text-xs font-medium text-[var(--ink-muted)]">End</span>
-                  <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-1 font-display text-sm font-semibold tabular-nums text-[var(--ink)]">
                     <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
                     {formatTimeDisplay(endTime)}
                   </span>
@@ -501,7 +560,7 @@ export function CalendarPage({
               onClick={() => setActiveField('location')}
               onFocus={() => setActiveField('location')}
               placeholder="Location (optional)"
-              className="h-[44px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="h-[42px] w-full cursor-pointer rounded-2xl bg-[var(--surface-2)] px-4 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <textarea
@@ -512,12 +571,12 @@ export function CalendarPage({
               onClick={() => setActiveField('description')}
               onFocus={() => setActiveField('description')}
               placeholder="Notes (optional)"
-              className="w-full cursor-pointer resize-none rounded-2xl bg-[var(--surface-2)] p-3.5 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="w-full cursor-pointer resize-none rounded-2xl bg-[var(--surface-2)] p-3 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
 
             <button
               type="submit"
-              className="h-[48px] w-full rounded-full bg-[var(--accent)] font-display text-sm font-semibold text-[var(--on-accent)]"
+              className="h-[46px] w-full rounded-full bg-[var(--accent)] font-display text-sm font-semibold text-[var(--on-accent)]"
             >
               {editingId ? 'Save Changes' : 'Add to Calendar'}
             </button>
@@ -543,7 +602,7 @@ export function CalendarPage({
               <button
                 type="button"
                 onClick={() => setPendingDelete(null)}
-                className="min-h-[44px] rounded-full bg-[var(--surface-2)] px-5 text-sm font-medium text-[var(--ink)]"
+                className="min-h-[42px] rounded-full bg-[var(--surface-2)] px-5 text-sm font-medium text-[var(--ink)]"
               >
                 Cancel
               </button>
@@ -553,7 +612,7 @@ export function CalendarPage({
                   onDeleteEvent(pendingDelete.id);
                   setPendingDelete(null);
                 }}
-                className="min-h-[44px] rounded-full bg-[#b43b30] px-5 text-sm font-semibold text-white"
+                className="min-h-[42px] rounded-full bg-[#b43b30] px-5 text-sm font-semibold text-white"
               >
                 Delete
               </button>
@@ -603,7 +662,6 @@ export function CalendarPage({
             setEndTime(nextVal);
           } else {
             setStartTime(nextVal);
-            // Bump end time +1 hour if it would fall at or before the new start
             const [sh, sm] = nextVal.split(':').map(Number);
             const [eh, em] = endTime.split(':').map(Number);
             if (eh * 60 + em <= sh * 60 + sm) {

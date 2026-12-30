@@ -24,11 +24,11 @@ export function RadioPage({
     typeof window !== 'undefined' && window.location.protocol === 'https:';
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-3.5 sm:p-5">
-      <div className="grid h-full min-h-0 w-full max-w-6xl grid-rows-[auto_1fr] gap-3.5 md:gap-4">
+    <div className="flex h-full w-full items-center justify-center p-3 sm:p-4">
+      <div className="grid h-full min-h-0 w-full max-w-6xl grid-rows-[auto_1fr] gap-3 md:gap-3.5">
         {/* Top Hero: Now Playing Console */}
         <div
-          className={`flex items-center justify-between gap-4 rounded-[30px] p-5 transition-colors duration-300 sm:p-6 ${activeStation.cardClass}`}
+          className={`flex items-center justify-between gap-4 rounded-[28px] p-4 transition-colors duration-300 sm:p-5 ${activeStation.cardClass}`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <button

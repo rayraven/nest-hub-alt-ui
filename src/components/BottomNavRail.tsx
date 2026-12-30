@@ -77,7 +77,7 @@ export function BottomNavRail({
     <nav
       aria-label="HearthHub pages"
       style={containerStyle}
-      className={`relative z-30 flex h-[62px] shrink-0 items-center justify-between gap-2 px-3 transition-colors duration-200 md:px-5 ${
+      className={`relative z-30 flex h-[64px] shrink-0 items-center justify-between gap-2 px-3 transition-colors duration-200 md:px-4 ${
         weatherMode
           ? 'border-t text-white'
           : 'border-t border-[var(--outline-subtle)] bg-[var(--nav-bg)] text-[var(--ink)]'

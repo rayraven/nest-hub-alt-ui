@@ -76,7 +76,7 @@ export function NotesPage({
   };
 
   return (
-    <div className="flex h-full w-full flex-col gap-4 overflow-hidden p-4 sm:p-6">
+    <div className="flex h-full w-full flex-col gap-3 overflow-hidden p-3 sm:p-4">
       {/* Header */}
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-3">
@@ -189,7 +189,7 @@ export function NotesPage({
         >
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-[32px] bg-[var(--surface-1)] p-6 text-[var(--ink)] shadow-xl"
+            className="max-h-[94vh] w-full max-w-md space-y-3 overflow-y-auto rounded-[28px] bg-[var(--surface-1)] p-5 text-[var(--ink)] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

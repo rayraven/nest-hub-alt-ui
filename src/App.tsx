@@ -675,6 +675,7 @@ export default function App() {
 
         <section className="h-full w-full shrink-0 snap-start snap-always overflow-hidden">
           <CalendarPage
+            now={now}
             events={events}
             onSaveEvent={saveEvent}
             onDeleteEvent={deleteEvent}

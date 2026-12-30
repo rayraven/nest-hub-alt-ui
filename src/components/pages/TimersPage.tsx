@@ -101,7 +101,7 @@ export function TimersPage({
   const paddedDigits = digits.padStart(4, '0');
 
   return (
-    <div className="flex h-full w-full flex-col justify-between gap-4 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full w-full flex-col justify-between gap-3 overflow-y-auto p-3 sm:p-4">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--ink)]">
           Quick Timers
@@ -256,7 +256,7 @@ export function TimersPage({
           onClick={() => setCustomOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-[32px] bg-[var(--surface-1)] p-6 text-[var(--ink)] shadow-xl"
+            className="max-h-[94vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-[var(--surface-1)] p-5 text-[var(--ink)] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

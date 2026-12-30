@@ -125,7 +125,7 @@ export function WeatherPage({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col justify-between overflow-hidden px-5 py-4 transition-colors duration-300 sm:px-7 sm:py-5"
+      className="relative flex h-full w-full flex-col justify-between overflow-hidden px-4 py-3 transition-colors duration-300 sm:px-6 sm:py-3.5"
       style={{ background: theme.background, color: theme.textColor }}
     >
       <AtmosphereOverlay kind={atmosphereKind} active={isActive} />
@@ -247,7 +247,7 @@ export function WeatherPage({
           <svg
             viewBox={`0 0 ${curveGeometry.width} ${curveGeometry.height}`}
             preserveAspectRatio="none"
-            className="h-[68px] w-full overflow-visible md:h-[82px]"
+            className="h-[54px] w-full overflow-visible md:h-[64px]"
           >
             <path
               d={curveGeometry.pathD}

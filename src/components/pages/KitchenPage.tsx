@@ -111,10 +111,10 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
   };
 
   return (
-    <div className="flex h-full w-full items-center justify-center p-3.5 sm:p-5">
-      <div className="grid h-full min-h-0 w-full max-w-6xl grid-cols-1 gap-3.5 md:grid-cols-[1.06fr_0.94fr] md:gap-4">
+    <div className="flex h-full w-full items-center justify-center overflow-hidden p-3 sm:p-3.5">
+      <div className="grid h-full min-h-0 w-full max-w-6xl grid-cols-1 gap-3 md:grid-cols-[1.06fr_0.94fr] md:gap-3.5">
         {/* LEFT: Touch-Friendly Culinary Converter Card */}
-        <div className="flex min-h-0 flex-col justify-between gap-2.5 rounded-[30px] bg-[#ece3d2] p-4 text-[#231d14] dark:bg-[#2c251d] dark:text-[#f5eadc] sm:p-5">
+        <div className="flex min-h-0 flex-col justify-between gap-2 rounded-[28px] bg-[#ece3d2] p-3.5 text-[#231d14] dark:bg-[#2c251d] dark:text-[#f5eadc] sm:p-4">
           {/* Segmented Mode Switch */}
           <div className="flex items-center rounded-full bg-[#e0d5c1] p-1 dark:bg-[#3a3126]">
             {(['volume', 'weight', 'oven'] as CalcMode[]).map((tab) => (
@@ -275,8 +275,8 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
           )}
 
           {/* Bold Honey-Amber Result Banner */}
-          <div className="flex flex-col items-center justify-center rounded-full bg-[#e3aa4a] px-6 py-3.5 text-[#2b1d03] dark:bg-[#b57c2c] dark:text-[#fff7e8]">
-            <span className="font-mono text-4xl font-semibold tabular-nums leading-none md:text-5xl">
+          <div className="flex flex-col items-center justify-center rounded-full bg-[#e3aa4a] px-5 py-2.5 text-[#2b1d03] dark:bg-[#b57c2c] dark:text-[#fff7e8]">
+            <span className="font-mono text-3xl font-semibold tabular-nums leading-none md:text-4xl">
               {output.primary}
             </span>
             {output.secondary && (
@@ -306,16 +306,16 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
         </div>
 
         {/* RIGHT: Baking & Oven Temps + Roomy 2×2 Send to Timer */}
-        <div className="grid min-h-0 grid-rows-[1.2fr_0.8fr] gap-3.5 md:gap-4">
-          <div className="flex min-h-0 flex-col justify-between rounded-[30px] bg-[#ebe5d8] p-4 text-[#231d14] dark:bg-[#27221d] dark:text-[#f5eadc] sm:p-5">
-            <h2 className="font-display text-xl font-semibold sm:text-2xl">
+        <div className="grid min-h-0 grid-rows-[1.2fr_0.8fr] gap-3 md:gap-3.5">
+          <div className="flex min-h-0 flex-col justify-between rounded-[28px] bg-[#ebe5d8] p-3.5 text-[#231d14] dark:bg-[#27221d] dark:text-[#f5eadc] sm:p-4">
+            <h2 className="font-display text-lg font-semibold sm:text-xl">
               Baking &amp; Oven Temps
             </h2>
-            <div className="mt-2.5 flex flex-1 flex-col justify-center gap-2">
+            <div className="mt-2 flex flex-1 flex-col justify-center gap-1.5">
               {OVEN_TEMPS.map((item) => (
                 <div
                   key={item.label}
-                  className="relative flex min-h-[42px] items-center justify-between gap-2 overflow-hidden rounded-full bg-black/5 px-4 py-2 text-sm font-semibold dark:bg-white/10"
+                  className="relative flex min-h-[36px] items-center justify-between gap-2 overflow-hidden rounded-full bg-black/5 px-3.5 py-1.5 text-sm font-semibold dark:bg-white/10"
                 >
                   <div
                     className={`absolute inset-y-0 left-0 rounded-full ${item.barClass}`}
@@ -332,11 +332,11 @@ export function KitchenPage({ onSendToTimer }: KitchenPageProps) {
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-col justify-between rounded-[30px] bg-[#dbe1d8] p-4 text-[#1f291e] dark:bg-[#232c24] dark:text-[#e1eee1] sm:p-5">
-            <h2 className="mb-2 font-display text-lg font-semibold sm:text-xl">
+          <div className="flex min-h-0 flex-col justify-between rounded-[28px] bg-[#dbe1d8] p-3.5 text-[#1f291e] dark:bg-[#232c24] dark:text-[#e1eee1] sm:p-4">
+            <h2 className="mb-1.5 font-display text-base font-semibold sm:text-lg">
               Send to Timer
             </h2>
-            <div className="grid flex-1 grid-cols-2 gap-2.5">
+            <div className="grid flex-1 grid-cols-2 gap-2">
               {KITCHEN_TIMERS.map((kt) => (
                 <button
                   key={kt.label}

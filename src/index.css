@@ -47,6 +47,10 @@
   color-scheme: dark;
 }
 
+html {
+  font-size: clamp(15px, 1.72vw, 17.6px);
+}
+
 html,
 body,
 #root {
