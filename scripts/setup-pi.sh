@@ -64,6 +64,7 @@ if [ -z "$HUB" ]; then
   exit 1
 fi
 
+mkdir -p "$APP_DIR/data"
 chmod +x "$APP_DIR/scripts/cast-keepalive.sh" "$APP_DIR/scripts/serve-pi.py"
 
 # 5. Stop any existing services cleanly before rewriting unit files
@@ -80,7 +81,7 @@ Wants=network-online.target
 Type=simple
 User=$USER
 WorkingDirectory=$APP_DIR
-ExecStart=/usr/bin/python3 $APP_DIR/scripts/serve-pi.py --port $PORT --bind 0.0.0.0 --directory $APP_DIR/dist
+ExecStart=/usr/bin/python3 $APP_DIR/scripts/serve-pi.py --port $PORT --bind 0.0.0.0 --directory $APP_DIR/dist --data-dir $APP_DIR/data
 Restart=always
 RestartSec=5
 

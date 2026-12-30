@@ -34,6 +34,7 @@ import { KitchenPage } from './components/pages/KitchenPage';
 import { RadioPage } from './components/pages/RadioPage';
 import { RADIO_STATIONS, type RadioStation } from './data/radio';
 import { subscribeRadioMetadata, type RadioNowPlaying } from './services/radioMeta';
+import { fetchPiState, savePiState, type SyncedHubState } from './services/piSync';
 import type { RadioStatus } from './types/hub';
 
 const PAGE_ORDER: PageId[] = [
@@ -206,6 +207,142 @@ export default function App() {
   useEffect(() => {
     saveTimers(timers);
   }, [timers]);
+
+  // Pi 4 persistent state sync (auto-no-ops in preview where /api/state isn't served)
+  const piAvailableRef = useRef(false);
+  const piHydratedRef = useRef(false);
+  const lastSyncedAtRef = useRef(0);
+  const pendingSaveRef = useRef(false);
+  const skipNextSaveRef = useRef(false);
+  const latestStateRef = useRef({ prefs, events, notes, timers });
+  latestStateRef.current = { prefs, events, notes, timers };
+
+  const applyRemoteState = useCallback((remote: SyncedHubState) => {
+    skipNextSaveRef.current = true;
+    if (remote.preferences) {
+      const { ...remotePrefs } = remote.preferences;
+      setPrefs((prev) => {
+        const next = { ...prev, ...remotePrefs, previewFrame: prev.previewFrame };
+        savePreferences(next);
+        return next;
+      });
+    }
+    if (Array.isArray(remote.events)) {
+      setEvents(remote.events);
+      saveEvents(remote.events);
+    }
+    if (Array.isArray(remote.notes)) {
+      setNotes(remote.notes);
+      saveNotes(remote.notes);
+    }
+    if (Array.isArray(remote.timers)) {
+      setTimers(remote.timers);
+      saveTimers(remote.timers);
+    }
+    if (typeof remote.updatedAt === 'number') {
+      lastSyncedAtRef.current = remote.updatedAt;
+    }
+  }, []);
+
+  const buildSyncedPayload = useCallback((): SyncedHubState => {
+    const cur = latestStateRef.current;
+    const { previewFrame: _ignore, ...syncablePrefs } = cur.prefs;
+    return {
+      preferences: syncablePrefs,
+      events: cur.events,
+      notes: cur.notes,
+      timers: cur.timers,
+    };
+  }, []);
+
+  // Initial hydrate from Pi (or push existing localStorage data on first run) + 15s cross-device poll
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const init = async () => {
+      const { available, state } = await fetchPiState(controller.signal);
+      if (controller.signal.aborted) return;
+      piAvailableRef.current = available;
+      piHydratedRef.current = true;
+
+      if (!available) return;
+
+      if (state) {
+        applyRemoteState(state);
+      } else {
+        // First run on Pi: seed Pi JSON file from whatever is already in localStorage
+        const updatedAt = await savePiState(buildSyncedPayload());
+        if (updatedAt) lastSyncedAtRef.current = updatedAt;
+      }
+    };
+
+    void init();
+
+    const pollId = window.setInterval(() => {
+      if (!piAvailableRef.current || pendingSaveRef.current || document.visibilityState !== 'visible') {
+        return;
+      }
+      void fetchPiState().then(({ available, state }) => {
+        if (!available || !state || pendingSaveRef.current) return;
+        const remoteUpdated = typeof state.updatedAt === 'number' ? state.updatedAt : 0;
+        if (remoteUpdated > lastSyncedAtRef.current) {
+          applyRemoteState(state);
+        }
+      });
+    }, 15_000);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(pollId);
+    };
+  }, [applyRemoteState, buildSyncedPayload]);
+
+  // Only sync timers when user actions/completion change them — never on 500ms countdown ticks
+  const timerSyncKey = useMemo(
+    () =>
+      timers
+        .map((t) =>
+          t.isRunning
+            ? `${t.id}:R:${t.endTimestamp}:${t.label}:${t.totalSeconds}:${t.color}`
+            : `${t.id}:P:${t.remainingSeconds}:${t.isComplete}:${t.label}:${t.totalSeconds}:${t.color}`
+        )
+        .join('|'),
+    [timers]
+  );
+
+  const prefsSyncKey = useMemo(
+    () =>
+      `${prefs.locationName}|${prefs.latitude}|${prefs.longitude}|${prefs.tempUnit}|${prefs.themeMode}|${prefs.clockFormat}`,
+    [
+      prefs.locationName,
+      prefs.latitude,
+      prefs.longitude,
+      prefs.tempUnit,
+      prefs.themeMode,
+      prefs.clockFormat,
+    ]
+  );
+
+  // Debounced auto-save to Pi whenever preferences, events, notes, or timer actions change
+  useEffect(() => {
+    if (!piHydratedRef.current || !piAvailableRef.current) return;
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
+
+    pendingSaveRef.current = true;
+    const timeoutId = window.setTimeout(() => {
+      void savePiState(buildSyncedPayload()).then((updatedAt) => {
+        pendingSaveRef.current = false;
+        if (updatedAt) lastSyncedAtRef.current = updatedAt;
+      });
+    }, 400);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [prefsSyncKey, events, notes, timerSyncKey, buildSyncedPayload]);
 
   // Unlock audio automatically on the first user interaction anywhere on the Hub
   useEffect(() => {
