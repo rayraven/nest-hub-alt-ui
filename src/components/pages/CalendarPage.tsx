@@ -401,7 +401,7 @@ export function CalendarPage({
       {/* Add / Edit Event Composer */}
       {composerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
           onClick={() => setComposerOpen(false)}
         >
           <form
@@ -528,7 +528,7 @@ export function CalendarPage({
       {/* Delete Confirmation Dialog */}
       {pendingDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
           onClick={() => setPendingDelete(null)}
         >
           <div

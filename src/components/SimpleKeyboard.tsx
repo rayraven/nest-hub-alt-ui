@@ -80,7 +80,7 @@ export function SimpleKeyboard({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex flex-col justify-end bg-black/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[70] flex flex-col justify-end bg-black/45"
       onClick={onDone}
       role="dialog"
       aria-modal="true"

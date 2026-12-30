@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Droplets, Moon, Pause, Play, Sunrise, Sunset } from 'lucide-react';
 import type {
   CalendarEvent,
@@ -25,6 +24,8 @@ interface ClockHomePageProps {
   onTogglePauseTimer: (id: string) => void;
   onStartQuickTimer: (label: string, seconds: number, color?: TimerColorKey) => void;
   onNavigate: (page: PageId) => void;
+  isActive?: boolean;
+  onOpenDimClock: () => void;
 }
 
 const HOME_PRESETS: { label: string; fullLabel: string; seconds: number; color: TimerColorKey }[] = [
@@ -96,8 +97,9 @@ export function ClockHomePage({
   onTogglePauseTimer,
   onStartQuickTimer,
   onNavigate,
+  isActive = true,
+  onOpenDimClock,
 }: ClockHomePageProps) {
-  const [dimClockOpen, setDimClockOpen] = useState(false);
 
   const rawHours = now.getHours();
   const displayHours =
@@ -154,8 +156,6 @@ export function ClockHomePage({
     })
     .slice(0, 2);
 
-  const runningTimer = visibleTimers.find((item) => item.isRunning || item.isComplete) || null;
-
   const weatherKind = weather?.atmosphere || 'partly-cloudy';
   const weatherTheme = getAtmosphereStyles(weatherKind);
   const nextSixHours = weather?.hourly?.slice(0, 6) || [];
@@ -173,7 +173,7 @@ export function ClockHomePage({
             {/* Subtle Dim Night Clock button */}
             <button
               type="button"
-              onClick={() => setDimClockOpen(true)}
+              onClick={onOpenDimClock}
               aria-label="Open dim night clock"
               title="Dim night clock"
               className="absolute top-3 right-3 inline-flex h-[36px] w-[36px] items-center justify-center rounded-full bg-white/65 text-[#36506b] transition-colors hover:bg-white/90 hover:text-[#1a2636] active:scale-92 dark:bg-white/10 dark:text-[#a8bfd6] dark:hover:bg-white/20 dark:hover:text-white"
@@ -352,7 +352,6 @@ export function ClockHomePage({
                             strokeLinecap="round"
                             strokeDasharray={circ}
                             strokeDashoffset={dashOffset}
-                            className="transition-all duration-300"
                           />
                         </svg>
                         <span className="absolute inset-0 flex items-center justify-center">
@@ -380,7 +379,7 @@ export function ClockHomePage({
                   key={preset.label}
                   type="button"
                   onClick={() => onStartQuickTimer(preset.fullLabel, preset.seconds, preset.color)}
-                  className="m3-spring flex h-[42px] items-center justify-center rounded-full bg-[var(--surface-2)] px-1.5 font-display text-xs font-semibold text-[var(--ink)] transition-all hover:bg-[var(--accent-container)] hover:text-[var(--on-accent-container)] active:scale-94 sm:text-sm"
+                  className="m3-spring flex h-[42px] items-center justify-center rounded-full bg-[var(--surface-2)] px-1.5 font-display text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--accent-container)] hover:text-[var(--on-accent-container)] active:scale-94 sm:text-sm"
                 >
                   {preset.label}
                 </button>
@@ -398,7 +397,7 @@ export function ClockHomePage({
             className="m3-spring relative flex min-h-0 flex-col justify-between overflow-hidden rounded-[30px] text-left transition-transform active:scale-[0.99]"
             style={{ background: weatherTheme.background, color: weatherTheme.textColor }}
           >
-            <AtmosphereOverlay kind={weatherKind} />
+            <AtmosphereOverlay kind={weatherKind} active={isActive} />
 
             {/* Upper Weather Summary */}
             <div className="relative z-10 flex flex-1 flex-col justify-end px-6 pt-5 pb-3">
@@ -432,7 +431,7 @@ export function ClockHomePage({
             </div>
 
             {/* Bottom 6-Hour Forecast Strip with Rain/Snow % */}
-            <div className="relative z-10 grid grid-cols-6 divide-x divide-white/10 bg-black/22 px-2 py-3 backdrop-blur-sm">
+            <div className="relative z-10 grid grid-cols-6 divide-x divide-white/10 bg-black/30 px-2 py-3">
               {nextSixHours.length > 0
                 ? nextSixHours.map((hr) => (
                     <div
@@ -523,38 +522,6 @@ export function ClockHomePage({
           </div>
         </div>
       </div>
-
-      {/* Dim Full-Screen Night Clock Mode (tap anywhere to exit) */}
-      {dimClockOpen && (
-        <button
-          type="button"
-          onClick={() => setDimClockOpen(false)}
-          aria-label="Exit dim night clock"
-          className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#0d0a08] text-[#d8b498] transition-opacity"
-        >
-          <div className="font-display flex items-baseline justify-center font-semibold tracking-tight tabular-nums leading-none">
-            <span className="text-[clamp(6.5rem,21vw,14rem)]">{displayHours}</span>
-            <span className="colon-pulse px-2 text-[clamp(5.5rem,17vw,12rem)] opacity-60">:</span>
-            <span className="text-[clamp(6.5rem,21vw,14rem)] text-[#6e9cc0]">{displayMinutes}</span>
-            {clockFormat === '12h' && (
-              <span className="ml-3 text-[clamp(1.6rem,4vw,2.6rem)] font-medium opacity-55">
-                {period}
-              </span>
-            )}
-          </div>
-          <p className="mt-4 font-display text-xl font-medium opacity-55">
-            {dateString}
-            {weather ? ` · ${weather.currentTemp}°` : ''}
-          </p>
-          {runningTimer && (
-            <p className="mt-3 font-mono text-base tabular-nums opacity-50">
-              {runningTimer.label} ·{' '}
-              {runningTimer.isComplete ? 'Done' : formatTimerCompact(runningTimer.remainingSeconds)}
-            </p>
-          )}
-          <span className="mt-10 text-xs font-medium opacity-30">Tap anywhere to wake</span>
-        </button>
-      )}
     </div>
   );
 }

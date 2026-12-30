@@ -14,6 +14,7 @@ interface WeatherPageProps {
   onRefresh: () => void;
   onSelectLocation: (loc: { name: string; latitude: number; longitude: number }) => void;
   onToggleUnit: () => void;
+  isActive?: boolean;
 }
 
 
@@ -25,6 +26,7 @@ export function WeatherPage({
   onRefresh,
   onSelectLocation,
   onToggleUnit,
+  isActive = true,
 }: WeatherPageProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -123,10 +125,10 @@ export function WeatherPage({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col justify-between overflow-hidden px-5 py-4 transition-all duration-700 sm:px-7 sm:py-5"
+      className="relative flex h-full w-full flex-col justify-between overflow-hidden px-5 py-4 transition-colors duration-300 sm:px-7 sm:py-5"
       style={{ background: theme.background, color: theme.textColor }}
     >
-      <AtmosphereOverlay kind={atmosphereKind} />
+      <AtmosphereOverlay kind={atmosphereKind} active={isActive} />
 
       {/* Top row: Hero Temperature + Frosted Stat Pills */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-start justify-between gap-4">
@@ -152,7 +154,7 @@ export function WeatherPage({
                 <button
                   type="button"
                   onClick={() => setPickerOpen(true)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium backdrop-blur-md transition-colors hover:bg-white/25"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors hover:bg-white/25"
                   style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
                 >
                   <MapPin className="h-3.5 w-3.5" />
@@ -161,7 +163,7 @@ export function WeatherPage({
                 <button
                   type="button"
                   onClick={onToggleUnit}
-                  className="inline-flex min-h-[38px] items-center rounded-full border px-3 text-xs font-semibold backdrop-blur-md transition-colors hover:bg-white/25"
+                  className="inline-flex min-h-[38px] items-center rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-white/25"
                   style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
                 >
                   °{unit}
@@ -170,7 +172,7 @@ export function WeatherPage({
                   type="button"
                   onClick={onRefresh}
                   aria-label="Refresh weather"
-                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border backdrop-blur-md transition-colors hover:bg-white/25"
+                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full border transition-colors hover:bg-white/25"
                   style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
                 >
                   <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -179,7 +181,7 @@ export function WeatherPage({
             </div>
           </div>
           {error && (
-            <p className="rounded-2xl bg-black/30 px-3.5 py-2 text-xs text-white backdrop-blur">
+            <p className="rounded-2xl bg-black/45 px-3.5 py-2 text-xs text-white">
               {error}
             </p>
           )}
@@ -189,7 +191,7 @@ export function WeatherPage({
         {weather && (
           <div className="flex flex-col items-start gap-2.5 sm:items-end">
             <div
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-5 py-3 text-sm font-medium backdrop-blur-md tabular-nums"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-5 py-3 text-sm font-medium tabular-nums"
               style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
             >
               <span>Feels {weather.feelsLike}°</span>
@@ -206,7 +208,7 @@ export function WeatherPage({
             </div>
 
             <div
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-5 py-2.5 text-sm font-medium backdrop-blur-md tabular-nums"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-full border px-5 py-2.5 text-sm font-medium tabular-nums"
               style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
             >
               <span>UV {weather.uvIndex}</span>
@@ -274,7 +276,7 @@ export function WeatherPage({
       {/* Bottom: 7-Day Forecast Strip with Thermal Range Bars */}
       {weather?.daily?.length ? (
         <div
-          className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-4 gap-2 rounded-[28px] border p-3 backdrop-blur-md sm:grid-cols-7 sm:gap-2.5 sm:p-4"
+          className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-4 gap-2 rounded-[28px] border p-3 sm:grid-cols-7 sm:gap-2.5 sm:p-4"
           style={{ backgroundColor: theme.cardBg, borderColor: theme.cardBorder }}
         >
           {weather.daily.map((day) => {
@@ -313,7 +315,7 @@ export function WeatherPage({
       {/* City Picker Modal */}
       {pickerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setPickerOpen(false)}
         >
           <div

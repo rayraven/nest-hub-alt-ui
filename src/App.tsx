@@ -22,6 +22,7 @@ import type {
   TimerColorKey,
   WeatherData,
 } from './types/hub';
+import { formatTimerCompact } from './utils/format';
 import { BottomNavRail } from './components/BottomNavRail';
 import { CastGuideModal } from './components/CastGuideModal';
 import { ClockHomePage } from './components/pages/ClockHomePage';
@@ -45,6 +46,13 @@ const PAGE_ORDER: PageId[] = [
 ];
 const TIMER_CYCLE: TimerColorKey[] = ['peach', 'mint', 'iris', 'butter', 'sky', 'rose'];
 
+function isNightClockWindow(date: Date): boolean {
+  const hour = date.getHours();
+  return hour >= 23 || hour < 6;
+}
+
+const NIGHT_REDIM_IDLE_MS = 2 * 60 * 1000;
+
 export default function App() {
   // Preferences & UI shell
   const [prefs, setPrefs] = useState<HubPreferences>(() => loadPreferences());
@@ -54,6 +62,7 @@ export default function App() {
   const [soundReady, setSoundReady] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const [dimClockOpen, setDimClockOpen] = useState(() => isNightClockWindow(new Date()));
 
   // Weather state (Open-Meteo, zero API key / zero sign-in)
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -69,7 +78,6 @@ export default function App() {
   const [radioStation, setRadioStation] = useState<RadioStation | null>(RADIO_STATIONS[0]);
   const [radioStatus, setRadioStatus] = useState<RadioStatus>('idle');
   const [radioError, setRadioError] = useState<string | null>(null);
-  const [radioVolume, setRadioVolume] = useState(0.85);
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
   const radioAttemptRef = useRef<{ stationId: string; usedBackup: boolean }>({
     stationId: '',
@@ -80,6 +88,8 @@ export default function App() {
   const colorCursorRef = useRef(0);
   const toastTimeoutRef = useRef<number | null>(null);
   const chimedIdsRef = useRef<Set<string>>(new Set());
+  const scrollRafRef = useRef<number | null>(null);
+  const prevNightWindowRef = useRef<boolean>(isNightClockWindow(new Date()));
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -95,11 +105,52 @@ export default function App() {
     });
   }, []);
 
-  // Live clock tick (1s)
+  // Live clock tick: only re-render when the minute actually changes (clock has no seconds)
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
+    const checkMinute = () => {
+      const next = new Date();
+      setNow((prev) =>
+        prev.getMinutes() === next.getMinutes() &&
+        prev.getHours() === next.getHours() &&
+        prev.getDate() === next.getDate()
+          ? prev
+          : next
+      );
+    };
+    const id = window.setInterval(checkMinute, 5000);
     return () => window.clearInterval(id);
   }, []);
+
+  const inNightWindow = isNightClockWindow(now);
+
+  // Auto-open dim full-screen clock from 11 PM to 6 AM; auto-close at 6 AM
+  useEffect(() => {
+    const wasInNightWindow = prevNightWindowRef.current;
+    prevNightWindowRef.current = inNightWindow;
+
+    if (inNightWindow && !wasInNightWindow) {
+      setDimClockOpen(true);
+    } else if (!inNightWindow && wasInNightWindow) {
+      setDimClockOpen(false);
+    }
+  }, [inNightWindow]);
+
+  // During 11 PM – 6 AM, if user tapped to wake, return to dim clock after 2 minutes idle
+  useEffect(() => {
+    if (dimClockOpen || !inNightWindow) return;
+    let idleTimer = window.setTimeout(() => setDimClockOpen(true), NIGHT_REDIM_IDLE_MS);
+    const resetIdle = () => {
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => setDimClockOpen(true), NIGHT_REDIM_IDLE_MS);
+    };
+    window.addEventListener('pointerdown', resetIdle, { passive: true });
+    window.addEventListener('keydown', resetIdle, { passive: true });
+    return () => {
+      window.clearTimeout(idleTimer);
+      window.removeEventListener('pointerdown', resetIdle);
+      window.removeEventListener('keydown', resetIdle);
+    };
+  }, [dimClockOpen, inNightWindow]);
 
   // Screen Wake Lock API (keeps Nest Hub/tablet screen awake where supported)
   useEffect(() => {
@@ -169,8 +220,14 @@ export default function App() {
     };
   }, []);
 
-  // Precision timer countdown loop (uses endTimestamp to stay accurate even on throttled tabs)
+  // Precision timer countdown loop (only runs while at least one timer is actively running)
+  const hasRunningTimer = useMemo(
+    () => timers.some((t) => t.isRunning && Boolean(t.endTimestamp)),
+    [timers]
+  );
+
   useEffect(() => {
+    if (!hasRunningTimer) return;
     const id = window.setInterval(() => {
       const currentMs = Date.now();
 
@@ -196,7 +253,7 @@ export default function App() {
       });
     }, 500);
     return () => window.clearInterval(id);
-  }, []);
+  }, [hasRunningTimer]);
 
   // Trigger chime & toast reliably whenever any timer transitions to complete (outside state updater)
   const didInitChimesRef = useRef(false);
@@ -259,13 +316,16 @@ export default function App() {
   }, []);
 
   const handleCarouselScroll = () => {
-    const el = carouselRef.current;
-    if (!el || el.clientWidth === 0) return;
-    const idx = Math.round(el.scrollLeft / el.clientWidth);
-    const clamped = Math.max(0, Math.min(PAGE_ORDER.length - 1, idx));
-    if (PAGE_ORDER[clamped] !== activePage) {
-      setActivePage(PAGE_ORDER[clamped]);
-    }
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = carouselRef.current;
+      if (!el || el.clientWidth === 0) return;
+      const idx = Math.round(el.scrollLeft / el.clientWidth);
+      const clamped = Math.max(0, Math.min(PAGE_ORDER.length - 1, idx));
+      const nextPage = PAGE_ORDER[clamped];
+      setActivePage((prev) => (prev === nextPage ? prev : nextPage));
+    });
   };
 
   // Keyboard arrow navigation
@@ -449,7 +509,7 @@ export default function App() {
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'none';
-    audio.volume = 0.85;
+    audio.volume = 1;
     radioAudioRef.current = audio;
 
     const onPlaying = () => {
@@ -512,7 +572,6 @@ export default function App() {
     setRadioError(null);
     setRadioStatus('loading');
     radioAttemptRef.current = { stationId: station.id, usedBackup: false };
-    audio.volume = radioVolume;
     audio.src = station.url;
     void audio.play().catch(() => {
       if (station.httpOnly && window.location.protocol === 'https:') {
@@ -536,12 +595,6 @@ export default function App() {
     } else {
       playRadioStation(radioStation || RADIO_STATIONS[0]);
     }
-  };
-
-  const handleRadioVolume = (next: number) => {
-    const clamped = Math.max(0, Math.min(1, next));
-    setRadioVolume(clamped);
-    if (radioAudioRef.current) radioAudioRef.current.volume = clamped;
   };
 
   const nextEvent = useMemo(() => {
@@ -596,6 +649,8 @@ export default function App() {
             onTogglePauseTimer={togglePauseTimer}
             onStartQuickTimer={(label, seconds, color) => startTimer(label, seconds, color)}
             onNavigate={scrollToPage}
+            isActive={!dimClockOpen && activePage === 'clock'}
+            onOpenDimClock={() => setDimClockOpen(true)}
           />
         </section>
 
@@ -614,6 +669,7 @@ export default function App() {
               })
             }
             onToggleUnit={() => updatePrefs({ tempUnit: prefs.tempUnit === 'F' ? 'C' : 'F' })}
+            isActive={!dimClockOpen && activePage === 'weather'}
           />
         </section>
 
@@ -660,10 +716,8 @@ export default function App() {
             currentStation={radioStation}
             status={radioStatus}
             errorMsg={radioError}
-            volume={radioVolume}
             onSelectStation={handleSelectStation}
             onTogglePlay={handleToggleRadioPlay}
-            onChangeVolume={handleRadioVolume}
           />
         </section>
       </main>
@@ -689,11 +743,55 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#1f1a17]/90 px-5 py-2.5 text-sm font-medium text-white shadow-lg backdrop-blur-md dark:bg-[#f5eae0]/95 dark:text-[#1f1a17]"
+          className="pointer-events-none fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#1f1a17]/95 px-5 py-2.5 text-sm font-medium text-white shadow-lg dark:bg-[#f5eae0] dark:text-[#1f1a17]"
         >
           {toast}
         </div>
       )}
+
+      {/* Dim Full-Screen Night Clock (auto 11 PM – 6 AM or manual Moon button; tap anywhere to wake) */}
+      {dimClockOpen && (() => {
+        const h = now.getHours();
+        const dimHours =
+          prefs.clockFormat === '24h' ? String(h).padStart(2, '0') : String(h % 12 || 12);
+        const dimMinutes = String(now.getMinutes()).padStart(2, '0');
+        const dimPeriod = h >= 12 ? 'PM' : 'AM';
+        const dimDate = now.toLocaleDateString([], {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        });
+        return (
+          <button
+            type="button"
+            onClick={() => setDimClockOpen(false)}
+            aria-label="Exit dim night clock"
+            className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#000000] text-[#b4967d]"
+          >
+            <div className="font-display flex items-baseline justify-center font-semibold tracking-tight tabular-nums leading-none">
+              <span className="text-[clamp(6.5rem,21vw,14rem)]">{dimHours}</span>
+              <span className="colon-pulse px-2 text-[clamp(5.5rem,17vw,12rem)] opacity-55">:</span>
+              <span className="text-[clamp(6.5rem,21vw,14rem)] text-[#5d87ab]">{dimMinutes}</span>
+              {prefs.clockFormat === '12h' && (
+                <span className="ml-3 text-[clamp(1.6rem,4vw,2.6rem)] font-medium opacity-50">
+                  {dimPeriod}
+                </span>
+              )}
+            </div>
+            <p className="mt-4 font-display text-xl font-medium opacity-50">
+              {dimDate}
+              {weather ? ` · ${weather.currentTemp}°` : ''}
+            </p>
+            {activeTimer && (activeTimer.isRunning || activeTimer.isComplete) && (
+              <p className="mt-3 font-mono text-base tabular-nums opacity-45">
+                {activeTimer.label} ·{' '}
+                {activeTimer.isComplete ? 'Done' : formatTimerCompact(activeTimer.remainingSeconds)}
+              </p>
+            )}
+            <span className="mt-10 text-xs font-medium opacity-25">Tap anywhere to wake</span>
+          </button>
+        );
+      })()}
 
       {/* Settings & Raspberry Pi 4 Cast Guide Modal */}
       <CastGuideModal

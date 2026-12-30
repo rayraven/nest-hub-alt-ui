@@ -68,7 +68,7 @@ export function BottomNavRail({
 
   const containerStyle = weatherMode
     ? {
-        backgroundColor: 'rgba(12, 18, 28, 0.34)',
+        backgroundColor: '#111a26',
         borderTopColor: 'rgba(255, 255, 255, 0.14)',
       }
     : undefined;
@@ -77,7 +77,7 @@ export function BottomNavRail({
     <nav
       aria-label="HearthHub pages"
       style={containerStyle}
-      className={`relative z-30 flex h-[62px] shrink-0 items-center justify-between gap-2 px-3 backdrop-blur-md transition-colors duration-300 md:px-5 ${
+      className={`relative z-30 flex h-[62px] shrink-0 items-center justify-between gap-2 px-3 transition-colors duration-200 md:px-5 ${
         weatherMode
           ? 'border-t text-white'
           : 'border-t border-[var(--outline-subtle)] bg-[var(--nav-bg)] text-[var(--ink)]'
@@ -139,7 +139,7 @@ export function BottomNavRail({
                   ? { backgroundColor: weatherPillBg, color: weatherPillInk }
                   : undefined
               }
-              className={`m3-spring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full transition-all duration-200 whitespace-nowrap shrink-0 active:scale-95 ${
+              className={`m3-spring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 active:scale-95 ${
                 isActive
                   ? weatherMode
                     ? 'px-4 font-semibold shadow-sm'
